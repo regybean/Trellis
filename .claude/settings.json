@@ -69,6 +69,7 @@
   },
   "disableBundledSkills": true,
   "disableWorkflows": true,
+  "enableArtifact": false,
   "disableRemoteControl": true,
   "disableClaudeAiConnectors": true,
   "disableArtifact": true,
