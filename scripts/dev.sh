@@ -115,6 +115,11 @@ while IFS= read -r app; do
   [ -n "$app" ] || continue
   slug="${app#@acme/}"
   prepare_log "dev-$slug" "$(dev-log-path "$slug")"
+  # The app's generation worker (`dev:worker`, run `with` dev) captures through
+  # the same dev-capture wrapper as `<slug>-worker`, so it gets its own file.
+  if jq -e '.scripts["dev:worker"]' "apps/$slug/package.json" >/dev/null 2>&1; then
+    prepare_log "dev-$slug-worker" "$(dev-log-path "$slug-worker")"
+  fi
 done <<<"$app_names"
 
 # One `<engine> logs -f` follower per running $INFRA_CONTAINER_PREFIX* container,

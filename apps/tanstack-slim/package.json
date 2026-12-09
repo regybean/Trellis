@@ -9,7 +9,7 @@
     "db:migrate": "pnpm drizzle-kit migrate",
     "db:push": "pnpm with-env drizzle-kit push --config drizzle.push.config.ts --force",
     "dev": "pnpm with-env ../../scripts/lib/dev-logs.sh dev-capture tanstack-slim vite dev",
-    "dev:worker": "pnpm with-env tsx watch --conditions=react-server worker.ts",
+    "dev:worker": "pnpm with-env ../../scripts/lib/dev-logs.sh dev-capture tanstack-slim-worker tsx watch --conditions=react-server worker.ts",
     "format": "prettier --check . --ignore-path ../../.prettierignore",
     "lint": "eslint",
     "start": "PORT=3003 pnpm with-env node .output/server/index.mjs",

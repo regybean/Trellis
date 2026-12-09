@@ -16,6 +16,9 @@ it exist.
 - **`logs/dev-<app>.log`** — one per dev app, where `<app>` is the app's
   directory name under `apps/`. The framework/compiler stdout (compile status,
   HMR, framework errors) plus anything the app logs.
+- **`logs/dev-<app>-worker.log`** — the app's generation/ingest worker
+  (`dev:worker`, run `with` the app's `dev`). Chat Turn and ingest failures log
+  here, not in `dev-<app>.log`.
 - **`logs/infra-<svc>.log`** — one per running compose service, e.g.
   `infra-postgres.log`, `infra-redis.log`, `infra-localstripe.log`,
   `infra-ollama.log`, `infra-jaeger.log`, `infra-localstack.log`. One container →

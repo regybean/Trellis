@@ -13,7 +13,8 @@
     },
     "dev:worker": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["DEV_LOG_DIR"]
     },
     "start": {
       "dependsOn": ["build"],
