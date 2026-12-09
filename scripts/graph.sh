@@ -17,7 +17,8 @@ if [ "$#" -eq 0 ]; then
   set -- topo
 fi
 
-slug=$(printf '%s' "$*" | tr ' :' '--')
+# Filters like `-F @acme/nextjs...` carry `/`, `@`, `.` — squash to a flat name.
+slug=$(printf '%s' "$*" | tr ' :/' '---' | tr -d '@.' | tr -s '-' | sed 's/^-//; s/-$//')
 out="docs/task-graph-${slug}.mermaid"
 
 turbo run "$@" --graph="$out"
