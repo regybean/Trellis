@@ -1,7 +1,3 @@
-/**
- * Diffing and merging the two sides — including the defect that made every run
- * of `pnpm env:pull` report the same keys as changed forever.
- */
 import { describe, expect, it } from 'vitest';
 
 import { diff, merge } from '../../../merge';

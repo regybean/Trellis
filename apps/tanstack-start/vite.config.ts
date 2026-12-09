@@ -20,17 +20,10 @@ const serverOnlyEmpty = createRequire(import.meta.url)
   .resolve('server-only')
   .replace(/index\.js$/, 'empty.js');
 
-// Vite side of the stub — covers code that Vite/rollup transforms (client build
-// keeps the throwing default so accidental server imports in client code are
-// still caught; every non-client environment gets the empty stub). Nitro's dev
-// server runtime loads externalized node_modules natively, *outside* this
-// pipeline, so it needs the `alias` on the nitro() plugin below as well.
 const stubServerOnly = (): Plugin => {
   const stubId = '\0server-only-stub';
   return {
     name: 'stub-server-only-on-server',
-    // Run before tanstackStart()/nitro() so we see the bare `server-only`
-    // specifier before they resolve it to an absolute node_modules path.
     enforce: 'pre',
     resolveId(id) {
       // Stub in every environment except the client bundle. The legacy
@@ -70,15 +63,9 @@ const publicEnvDefine = Object.fromEntries(
 );
 
 export default defineConfig({
-  // Expose the shared NEXT_PUBLIC_* env (reused from the Next.js app) to the
-  // client bundle — the feature slices' `shared` keys read it (see
-  // publicEnvDefine below). Nothing auth-related is in there: Better Auth's
-  // client is same-origin and its secret never leaves the server (@acme/auth ADR 0001).
+  // @acme/auth ADR 0001
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
-  // Inline public env into the client bundle (see publicEnvDefine above), plus
-  // the deploy-target selector so env.ts's
-  // `resolveAppEnv(process.env.APP_ENV)` resolves in the client bundle too
-  // (@acme/env ADR 0001 §2). Unset → '' → the `development` base.
+  // @acme/env ADR 0001
   define: {
     ...publicEnvDefine,
     'process.env.APP_ENV': JSON.stringify(process.env.APP_ENV ?? ''),
@@ -89,9 +76,6 @@ export default defineConfig({
   // hashes mid-reload — the previous chunks vanish and in-flight requests 404
   // ("The file does not exist at .../chunk-XXX.js"). TanStack Start pulls
   // router-core subpaths + seroval, none seen until runtime.
-  //
-  // The auth provider needs no entry here: `better-auth/react` is a single entry
-  // point the client imports directly, so the first pass finds it (@acme/auth ADR 0001).
   optimizeDeps: {
     include: [
       '@tanstack/router-core',
@@ -117,11 +101,6 @@ export default defineConfig({
     // (via @acme/rag) dynamically imports puppeteer in its optional PdfGenerator
     // path, which we never call — Rollup still tries to resolve it and fails.
     // Externalize puppeteer so it stays an unbundled (absent) import.
-    //
-    // `plugins`: register the app-owned telemetry bootstrap as a Nitro startup
-    // plugin (initializes the OTel SDK at the server boundary — ADR 0023).
-    // Registered explicitly by absolute path rather than relying on Nitro's
-    // `plugins/` auto-scan, whose scan root is ambiguous under TanStack Start.
     nitro({
       // The nitro dev runtime loads externalized node_modules natively, so
       // `server-only`'s throwing `index.js` runs before any Vite plugin (the

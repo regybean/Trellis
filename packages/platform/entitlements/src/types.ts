@@ -1,11 +1,4 @@
-/**
- * The entitlements contract: the neutral shape the platform tRPC substrate
- * (`@acme/trpc`) consumes for billing decisions (rate limiting + tier gating),
- * with zero knowledge of how those entitlements are sourced. A full deployment
- * injects the Stripe/Redis-backed adapter from `@acme/subscriptions`; a
- * deployment with no billing injects `unlimitedEntitlements`. See
- * ../docs/adr/0001-entitlements-injection-seam.md.
- */
+// See ../docs/adr/0001-entitlements-injection-seam.md
 
 /** The three subscription tiers, ordered `Basic < Standard < Pro`. */
 export type SubscriptionTier = 'Basic' | 'Standard' | 'Pro';

@@ -40,7 +40,7 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
   const [overrideHours, setOverrideHours] = useState<string>('24');
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [isMaxOutDialogOpen, setIsMaxOutDialogOpen] = useState(false);
-  const [isOverrideDialogOpen, setIsOverrideDialogOpen] = useState(false);
+  const [overrideOpenedAt, setOverrideOpenedAt] = useState<number | null>(null);
 
   const { rateLimitStatus, subscription, reset, maxOut, override } =
     useRateLimitAdmin(user.id);
@@ -50,7 +50,7 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
     if (Number.isNaN(hours) || hours < 0) return;
 
     const expiryTimestamp = Math.floor(Date.now() / 1000) + hours * 3600;
-    override.run(expiryTimestamp, () => setIsOverrideDialogOpen(false));
+    override.run(expiryTimestamp, () => setOverrideOpenedAt(null));
   };
 
   const formatDate = (timestamp: number) => {
@@ -69,7 +69,6 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Rate Limit Status */}
         <div className="space-y-3">
           <h4 className="text-foreground font-medium">
             Current Rate Limit Status
@@ -91,7 +90,6 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
           )}
         </div>
 
-        {/* Subscription Details */}
         <div className="space-y-3">
           <h4 className="text-foreground font-medium">Subscription Details</h4>
           {subscription.isLoading && (
@@ -110,9 +108,7 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
           )}
         </div>
 
-        {/* Actions */}
         <div className="flex space-x-4">
-          {/* Reset Rate Limit */}
           <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" className="flex items-center space-x-2">
@@ -148,7 +144,6 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
             </DialogContent>
           </Dialog>
 
-          {/* Max Out Rate Limit */}
           <Dialog
             open={isMaxOutDialogOpen}
             onOpenChange={setIsMaxOutDialogOpen}
@@ -190,10 +185,11 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
             </DialogContent>
           </Dialog>
 
-          {/* Override Expiry */}
           <Dialog
-            open={isOverrideDialogOpen}
-            onOpenChange={setIsOverrideDialogOpen}
+            open={overrideOpenedAt !== null}
+            onOpenChange={(open) =>
+              setOverrideOpenedAt(open ? Date.now() : null)
+            }
           >
             <DialogTrigger asChild>
               <Button variant="outline" className="flex items-center space-x-2">
@@ -224,8 +220,7 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
                   <div className="text-muted-foreground text-sm">
                     New expiry:{' '}
                     {new Date(
-                      // eslint-disable-next-line react-hooks/purity
-                      Date.now() +
+                      (overrideOpenedAt ?? 0) +
                         Number.parseInt(overrideHours || '0', 10) * 3_600_000,
                     ).toLocaleString()}
                   </div>
@@ -233,7 +228,7 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
                 <div className="flex justify-end space-x-2">
                   <Button
                     variant="outline"
-                    onClick={() => setIsOverrideDialogOpen(false)}
+                    onClick={() => setOverrideOpenedAt(null)}
                     disabled={override.isPending}
                   >
                     Cancel
@@ -251,7 +246,6 @@ export function RateLimitManagement({ user }: RateLimitManagementProps) {
           </Dialog>
         </div>
 
-        {/* Error/Success Messages */}
         {reset.error && (
           <div className="text-error-text-red text-sm">
             Error resetting rate limit: {reset.error.message}

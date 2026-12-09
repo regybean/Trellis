@@ -14,19 +14,6 @@ import { DocumentsList } from './documents-list';
 import { IngestProgressView } from './ingest-progress';
 import { UploadDocumentsDialog } from './upload-documents-dialog';
 
-/**
- * The documents page: master-detail on the Data Source.
- *
- * The page is a feature surface, not chrome — the rail, the detail pane, the
- * upload dialog and the scoped progress panel all share one piece of state
- * (which Source you are standing in), so composing them in each app would mean
- * four apps each re-deriving it. Apps still own the heading and the padding
- * around this.
- *
- * `IngestUploadProvider` is mounted here rather than by the app because the
- * always-on progress subscription is page-scoped: mounting the provider IS what
- * scopes the tail, and the pieces that read it are all inside this component.
- */
 export function DocumentsPage() {
   return (
     <IngestUploadProvider>
@@ -37,22 +24,12 @@ export function DocumentsPage() {
 
 function DocumentsExplorer() {
   const page = useDocumentsPage();
-  // The user wants the dialog: no server state says that, and no cache entry
-  // can. Both dialogs hold the intent and nothing else — the rows they act on
-  // are resolved from the live list below.
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
-  // Resolved every render, never snapshotted: the dialog states the Source's
-  // document count, and a count frozen at open-time goes stale the moment
-  // `documents.list` invalidates under it.
   const pendingDelete =
     page.sources.find((source) => source.id === pendingDeleteId) ?? null;
 
-  // Friction tracks consequence: an empty Source goes immediately, a populated
-  // one goes through the type-the-name confirm. The asymmetry lives here
-  // because the count is the thing that decides it, and the rail's trash does
-  // not know the count's meaning.
   const requestDelete = (source: DataSourceSummary) => {
     if (source.documentCount === 0) {
       page.deleteDataSource(source.id);
@@ -79,9 +56,6 @@ function DocumentsExplorer() {
 
       <div className="min-w-0 flex-1 space-y-4">
         {hasNoSources ? (
-          // No Sources at all: explain what one IS before asking for a name.
-          // Upload is the action rather than "create a data source", because
-          // upload is the entry point and the create happens inside the dialog.
           <div className="flex flex-col items-center gap-3 py-16 text-center">
             <Database className="text-muted-foreground h-8 w-8" />
             <h3 className="text-lg font-medium">No data sources yet</h3>
@@ -106,11 +80,6 @@ function DocumentsExplorer() {
               </Button>
             </div>
 
-            {/* Two regions, in this order: the accented in-flight panel, then
-                the labelled list of what has landed. Both are handed what the
-                hook already narrowed to the selected Source — the panel renders
-                nothing from the roll-up, which is what keeps progress with its
-                destination. */}
             <IngestProgressView
               files={page.uploadsInView}
               summary={page.uploadsSummary}
@@ -133,8 +102,6 @@ function DocumentsExplorer() {
         )}
       </div>
 
-      {/* Both dialogs are mounted only while they are open, so their fields
-          start empty every time and there is no reset to remember. */}
       {isUploadOpen && (
         <UploadDocumentsDialog
           destination={page.selected}

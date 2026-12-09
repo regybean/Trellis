@@ -6,7 +6,6 @@ import { ChatTRPCProvider } from '@acme/chat';
 import { AppQueryClientProvider } from '@acme/hooks';
 import { IngestTRPCProvider } from '@acme/ingest';
 import { NotificationsProvider } from '@acme/notifications';
-// Toast container is rendered client-side to safely access localStorage
 import {
   NextThemeProvider,
   SidebarInset,
@@ -47,13 +46,7 @@ export default function RootLayout(props: { children: React.ReactNode }) {
           enableSystem
           disableTransitionOnChange
         >
-          {/* Slim has no auth, so there is no per-user scope and no logout to
-              clear the cache — persistence is scoped to a constant 'anon'
-              principal (@acme/hooks ADR 0001). The load pain is data-load, not auth, so the
-              instant-load win is identical to the full app; `buster` still
-              discards on version change. */}
-          {/* The app's one QueryClient (ADR 0036) — the feature providers
-              below render none of their own. */}
+          {/* See docs/adr/0036-one-app-owned-query-client.md */}
           <AppQueryClientProvider>
             <ChatTRPCProvider scopeKey="anon">
               <IngestTRPCProvider scopeKey="anon">
@@ -61,17 +54,7 @@ export default function RootLayout(props: { children: React.ReactNode }) {
                   <TooltipProvider>
                     <SidebarProvider>
                       <Sidebar />
-                      {/* `SidebarInset` alone is `min-w-0 flex-1` (a flex-row item —
-                        no height, not a column), so a `flex-1`/`h-full` page had no
-                        concrete height to resolve against and chat collapsed to
-                        content (#156). Make the inset a real full-height flex
-                        column — matching the `nextjs` `EditorialShell` root
-                        (`flex h-screen flex-col`); `svh` matches the provider's
-                        `min-h-svh`. Confined to the app-owned shell (ADR 0011). */}
                       <SidebarInset className="flex h-svh flex-col overflow-hidden">
-                        {/* App-owned brutalist top bar: heavy ink underline, mono
-                          kicker, riso-pink issue stamp. Shell/chrome is
-                          app-owned (ADR 0011). */}
                         <header className="bg-background border-border sticky top-0 z-30 flex items-center justify-between border-b-2 px-4 py-3">
                           <div className="flex items-center gap-3">
                             <SidebarTrigger className="border-border rounded-none border-2 shadow-[2px_2px_0_0_var(--border)]" />
@@ -83,9 +66,6 @@ export default function RootLayout(props: { children: React.ReactNode }) {
                             Slim Edition
                           </span>
                         </header>
-                        {/* Height-bounded scroll region: chat's `h-full` fills it and
-                          scrolls internally; the documents page (`min-h-screen`)
-                          scrolls here instead of the (clipped) body. */}
                         <main className="min-h-0 flex-1 overflow-y-auto">
                           <ToastThemeClient />
                           {props.children}

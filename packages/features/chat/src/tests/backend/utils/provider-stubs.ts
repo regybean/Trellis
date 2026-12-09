@@ -33,12 +33,6 @@ import { fakeEmbedModel } from '@acme/rag/testing';
 
 type Streamed = Awaited<ReturnType<MockLanguageModelV3['doStream']>>;
 
-/**
- * What the provider answers with, chosen per test through `respondWith`.
- *
- * Unset, the provider throws. A file that reaches the model without meaning to
- * should say so rather than return something plausible.
- */
 let response: (() => Streamed) | null = null;
 
 /**

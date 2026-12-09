@@ -6,17 +6,6 @@ import { Button, cn } from '@acme/ui';
 
 import { useFeedback } from '../hooks/use-feedback';
 
-/**
- * Thumbs up/down for a single assistant message. Presentational — all data
- * access lives in `useFeedback`. Mounted by an app through the chat feature's
- * `renderMessageActions` render-slot, so the chat feature never depends on
- * `@acme/feedback`.
- *
- * No loading state: the unselected (blank) buttons *are* the resting UI, and a
- * message with no rating yet is indistinguishable from one still loading — both
- * render as unselected. The buttons are disabled only while a rating write is
- * in flight (`isSaving`).
- */
 export function FeedbackButtons({
   messageId,
   threadId,

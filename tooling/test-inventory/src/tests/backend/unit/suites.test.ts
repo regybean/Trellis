@@ -1,12 +1,3 @@
-/**
- * What there is to collect, before anything is collected.
- *
- * The layer directories come from the workspace file and their order does not —
- * `pnpm-workspace.yaml` records which directories hold packages and nothing
- * about which way the graph points, so the dependency order is the tool's and
- * is asserted here. Suite selection is a pure narrowing over the packages found,
- * so it is asserted the same way.
- */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +8,6 @@ import { findSuites, inventoryLayers } from '../../../suites';
 
 let workspace: string;
 
-/** A workspace file listing `globs`, in the order given. */
 function writeWorkspace(...globs: string[]) {
   writeFileSync(
     join(workspace, 'pnpm-workspace.yaml'),

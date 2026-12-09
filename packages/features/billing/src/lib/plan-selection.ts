@@ -1,10 +1,3 @@
-// Pure plan-selection decision tree. Given a plan, the viewer's auth state and
-// their current Subscription, decide what the CTA button should say and whether
-// it is actionable. No React, no tRPC — trivially unit-testable.
-//
-// Moved out of `data/pricing-data.ts` (pure data only) into the hooks layer:
-// this is business logic (the Tier hierarchy: Basic < Standard < Pro), not data.
-
 import type { PricingPlan } from '../data/pricing-data';
 
 export type ButtonVariant =
@@ -42,9 +35,6 @@ const planChangeType = (
   return 'same';
 };
 
-// Authenticated viewer with a known current plan: decide the CTA relative to
-// their Subscription. Split out of getButtonState so each stays within the
-// cognitive-complexity budget.
 const getSubscribedButtonState = (
   plan: PricingPlan,
   current: string,

@@ -1,11 +1,3 @@
-/**
- * `containerPlan` — every decision the engine takes about a descriptor before a
- * container exists.
- *
- * This is the descriptor contract read back: the two defaults, both arms of the
- * wait union, the repo-relative mount resolution, and the two fields whose
- * absence is meaningful. A real descriptor drives it, and nothing starts.
- */
 import { describe, expect, it } from 'vitest';
 
 import type { InfraDescriptor } from '../../../infra';
@@ -13,7 +5,6 @@ import { containerPlan } from '../../../containers';
 
 const REPO_ROOT = '/repo';
 
-/** The smallest descriptor the contract allows — every optional field absent. */
 const minimal: InfraDescriptor = {
   name: 'postgres',
   image: 'postgres:17-alpine',
@@ -81,8 +72,6 @@ describe('containerPlan', () => {
     expect(plan.wait.pattern.test('LOG:  shutting down')).toBe(false);
   });
 
-  // An image that announces nothing on stdout is asked instead, on the port the
-  // descriptor already exposes — there is no second port to get wrong.
   it('carries an http wait through with the container port to poll', () => {
     const plan = containerPlan(REPO_ROOT, {
       ...minimal,

@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import '@acme/tailwind-config/theme';
 
-/* Variable Geist fonts ship with the app for the technical/console aesthetic. */
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 
@@ -12,13 +11,6 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/*
- * Divergent shell tokens. The Next.js app uses the shared light-first
- * Montserrat theme; this app overrides the same token surface to a dark-first,
- * dense, technical "developer console" look (Geist + Geist Mono, low radius,
- * tighter spacing, cool slate palette). Feature components are untouched — they
- * consume these tokens and re-skin automatically.
- */
 :root,
 .dark {
   --background: oklch(0.1822 0.0059 285.89);

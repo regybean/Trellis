@@ -2,12 +2,6 @@
 
 import { createContext, useContext } from 'react';
 
-/**
- * The client-readable billing values: the four Stripe keys this slice's env
- * declares `shared`. The app narrows its env at the edge
- * (`toBillingClientConfig`) and threads them in here — feature runtime never
- * reads `process.env` for these, nor re-resolves `APP_ENV`.
- */
 export interface BillingConfigValues {
   STRIPE_STANDARD_PLAN_ID: string;
   STRIPE_PRO_PLAN_ID: string;
@@ -15,26 +9,12 @@ export interface BillingConfigValues {
   STRIPE_MANAGE_BILLING_URL: string;
 }
 
-/**
- * What the feature reads through the provider: the threaded config values plus
- * `localstripeMode` — the single localstripe-vs-real-Stripe signal, derived
- * once on the server from `env.STRIPE_CONNECTION` and threaded here so the
- * client reads one value instead of proxying the condition through `NODE_ENV`.
- */
 export interface BillingClientConfig extends BillingConfigValues {
   localstripeMode: boolean;
 }
 
 const BillingConfigContext = createContext<BillingClientConfig | null>(null);
 
-/**
- * Provide the billing config to the feature's client components/hooks. Mounted
- * at the app edge with this slice's narrowed env values and the server-derived
- * localstripe mode —
- * `<BillingConfigProvider config={config} localstripeMode={localstripeMode}>`.
- * The threaded object is structurally a `BillingConfigValues`; only those four
- * keys are read here.
- */
 export function BillingConfigProvider(props: {
   config: BillingConfigValues;
   localstripeMode: boolean;
@@ -54,7 +34,6 @@ export function BillingConfigProvider(props: {
   );
 }
 
-/** Read the billing config inside the feature. Throws if the provider is absent. */
 export function useBillingConfig() {
   const config = useContext(BillingConfigContext);
   if (!config) {

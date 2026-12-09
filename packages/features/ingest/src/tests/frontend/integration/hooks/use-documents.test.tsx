@@ -1,9 +1,3 @@
-/**
- * useDocuments — integration/hooks.
- *
- * Drive the real hook through a real QueryClient with MSW at the HTTP boundary.
- * Assert returned state and cache transitions — never mock-call counts.
- */
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';

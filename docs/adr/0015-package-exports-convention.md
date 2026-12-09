@@ -52,7 +52,7 @@ plus `compositions` if reintroduced) obeys one shared shape, enforced by
 
 - New packages must conform: allowed keys ∈ the vocabulary, entries match the
   dist/src shape. A genuinely new role/seam is added to `ALLOWED_KEYS` in
-  `tooling/repo-checks/src/exports.ts` with a comment — that edit _is_ the design review.
+  `tooling/repo-checks/src/exports.ts` with its reason as the value — that edit _is_ the design review.
 - `sideEffects` arrays must track guarded files. Moving/renaming a
   `server-only`-guarded module means updating the array, or the guard can be
   tree-shaken away in a client bundle (fails loud at build, but the failure is

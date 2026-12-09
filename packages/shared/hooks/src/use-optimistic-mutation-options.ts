@@ -63,9 +63,6 @@ export function useOptimisticMutationOptions<TData, TVariables>(
   const queryClient = useQueryClient();
   const handleError = useGenericErrorHandler();
 
-  // Read and written through the untagged key type. The tag's whole job is to
-  // infer `TData` at the call site; passing it on would leave the inferred read
-  // type deferred inside this generic and force a cast to get it back.
   const queryKey: QueryKey = taggedKey;
 
   return {

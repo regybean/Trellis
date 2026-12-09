@@ -1,13 +1,3 @@
-/**
- * What the tool derives from the vitest include globs.
- *
- * The globs are `@acme/test-utils`' — the same values the projects collect by —
- * and everything the report measures against them (the `src/tests` base, the
- * config filename per side) is computed rather than written down again. These
- * assert the derivation, including the two ways it is allowed to fail loudly:
- * silently deriving the wrong base would file every test under the wrong
- * heading.
- */
 import { describe, expect, it } from 'vitest';
 
 import { TEST_INCLUDE } from '@acme/test-utils/vitest';

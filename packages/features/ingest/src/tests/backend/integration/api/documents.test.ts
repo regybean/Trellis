@@ -1,28 +1,3 @@
-/**
- * Documents + Data Sources Router Tests
- *
- * Testing philosophy:
- * - Authorization is ROW OWNERSHIP, not a role. Every procedure is
- *   `protectedProcedure`, so `rejects unauthenticated` is the same one-line
- *   middleware fact this repo already proves once per package — it buys nothing
- *   here. What the router can get wrong is which rows it hands back, so the
- *   coverage is "is this row this user's?": A cannot list, delete into, or
- *   presign into B's Source, and B's Source is absent from A's list.
- * - Presign: the server-minted Job identity, the reshaped response, and the
- *   authoritative quota check.
- * - startIngestJob: validation (jobId-prefix guard), the real-queue enqueue
- *   read-back through `_ingestQueue`, and the TRPCError-on-enqueue-failure path.
- *
- * Data Sources are seeded through rag's own `createDataSource`, never a raw
- * insert: a fixture with more power than production can lie in both directions,
- * which for an authorization test is uniquely bad.
- *
- * `@acme/rag/server` is driven FOR REAL (never `vi.mock`'d — the processor + worker
- * e2e in this same non-isolated suite import it real, and a local mock would
- * corrupt the shared module registry). Only S3 is mocked (setup.ts). The queue is
- * REAL (BullMQ on the testcontainer Redis).
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { env as ragEnv } from '@acme/rag/env';
@@ -47,8 +22,6 @@ function createCaller(opts: TestContextOptions) {
   return appRouter.createCaller(createTestContext(opts));
 }
 
-// Sources created by a test, torn down through the production cascade so no
-// case depends on another's leftovers.
 const sources: { ownerId: string; id: string }[] = [];
 
 async function seedSource(opts: TestContextOptions, name: string) {
@@ -58,7 +31,6 @@ async function seedSource(opts: TestContextOptions, name: string) {
   return created;
 }
 
-// A batch of n distinct filenames, for the cap boundary.
 const batchOf = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
     filename: `batch-${i}.txt`,
@@ -71,8 +43,6 @@ function txtFile(name: string) {
   });
 }
 
-// Presign a one-file batch and reshape the response into the `startIngestJob`
-// input (echoed server-minted ids + s3Key).
 async function presignedBatch(opts: TestContextOptions, dataSourceId: string) {
   vi.mocked(generatePresignedUploadUrl).mockImplementation((key) =>
     Promise.resolve(`https://s3.test/${key}`),
@@ -96,8 +66,6 @@ async function presignedBatch(opts: TestContextOptions, dataSourceId: string) {
 describe('documentsRouter', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    // No worker runs here, so jobs pile up; clear between tests to avoid jobId
-    // dedup collisions on the enqueue read-back.
     await _ingestQueue.obliterate({ force: true });
     await ensureVectorIndex();
   });
@@ -130,7 +98,6 @@ describe('documentsRouter', () => {
         }),
       ).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
-      // The rejection is not merely a code: B's Document is still there.
       const bDocs = await createCaller(userB).documents.list({
         dataSourceId: bSource.id,
       });
@@ -181,7 +148,6 @@ describe('documentsRouter', () => {
       const rows = await createCaller(userA).documents.list({});
 
       expect(rows.map((r) => r.filename)).toEqual([aFile]);
-      // Each row names its Source, which is what the roll-up renders.
       expect(rows[0]).toMatchObject({
         dataSourceId: aSource.id,
         dataSourceName: "A's roll-up",
@@ -210,15 +176,12 @@ describe('documentsRouter', () => {
       expect(result.uploads).toHaveLength(2);
       expect(generatePresignedUploadUrl).toHaveBeenCalledTimes(2);
 
-      // Every key nests jobId AND the per-file uploadId, so same-named files in
-      // one Job never collide: uploads/${jobId}/${uploadId}/${filename}.
       for (const upload of result.uploads) {
         expect(upload.s3Key).toBe(
           `uploads/${result.jobId}/${upload.uploadId}/${upload.filename}`,
         );
         expect(upload.uploadUrl).toContain(upload.s3Key);
       }
-      // Per-file uploadIds are distinct.
       const ids = result.uploads.map((u) => u.uploadId);
       expect(new Set(ids).size).toBe(2);
       expect(result.uploads.map((u) => u.filename)).toEqual(['a.pdf', 'b.txt']);
@@ -251,18 +214,12 @@ describe('documentsRouter', () => {
         message: `This data source has room for ${headroom} more documents.`,
       });
 
-      // Whole-batch rejection, observed as outcome rather than as "S3 was never
-      // called": nothing was minted, so there is no upload id, no key and no
-      // progress state anywhere for this caller. (Read back through Redis, the
-      // same surface a client would seed a refreshed panel from.)
       const snapshot = await readProgressSnapshot(userA.userId);
       expect(snapshot.uploads).toEqual([]);
       expect(snapshot.lastId).toBe('0-0');
     });
 
     it('admits a batch that exactly fills an empty Source, and rejects one more', async () => {
-      // The `existing + N <= cap` boundary, bought without seeding a single
-      // Document — an empty Source makes `N` alone the whole sum.
       const cap = ragEnv.MAX_DOCUMENTS_PER_DATA_SOURCE;
       const source = await seedSource(userA, 'Boundary');
       vi.mocked(generatePresignedUploadUrl).mockImplementation((key) =>
@@ -295,8 +252,6 @@ describe('documentsRouter', () => {
       });
       expect(result).toEqual({ jobId });
 
-      // Read the job back off the real queue: one job under the jobId dedup key,
-      // carrying the userId, the destination Source and the echoed uploads.
       const job = await _ingestQueue.getJob(jobId);
       if (!job) throw new Error('expected the job to be enqueued');
       expect(job.data.userId).toBe(userA.userId);
@@ -319,7 +274,6 @@ describe('documentsRouter', () => {
         }),
       ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 
-      // Nothing enqueued on a rejected batch.
       expect(await _ingestQueue.getJob(jobId)).toBeUndefined();
     });
 
@@ -327,7 +281,6 @@ describe('documentsRouter', () => {
       const source = await seedSource(userA, 'Enqueue failure');
       const { jobId, uploads } = await presignedBatch(userA, source.id);
 
-      // Force the BullMQ edge to fail — the router must surface a TRPCError.
       const spy = vi
         .spyOn(_ingestQueue, 'add')
         .mockRejectedValueOnce(new Error('redis down'));
@@ -349,7 +302,6 @@ describe('documentsRouter', () => {
       const source = await seedSource(userA, 'Deletable');
       const other = await seedSource(userA, 'Untouched');
       const filename = `shared-${crypto.randomUUID()}.txt`;
-      // The same filename in two Sources is two Documents.
       await uploadDoc(txtFile(filename), {
         ownerId: userA.userId,
         dataSourceId: source.id,
@@ -416,11 +368,6 @@ describe('dataSourcesRouter', () => {
   });
 
   it('rejects a colliding create as a CONFLICT the user can read', async () => {
-    // The client rejects a duplicate against its cached list, so anything that
-    // gets here raced that check — a second tab, a retried create. It still has
-    // to arrive as a stated conflict: unmapped, the unique index surfaced as an
-    // INTERNAL_SERVER_ERROR whose message was the failed INSERT, parameters
-    // included.
     await seedSource(userA, 'Work notes');
 
     await expect(
@@ -435,11 +382,6 @@ describe('dataSourcesRouter', () => {
   });
 
   it('hands the caps over as rag holds them, carrying no authority', async () => {
-    // The client's checks are advisory, so what this procedure owes is the
-    // CURRENT numbers rather than a copy: hardcoding them here or in the
-    // client would be a second declaration to keep in step with a retunable
-    // env. The authoritative check re-counts at presign and assumes this
-    // response was never fetched.
     const limits = await createCaller(userA).dataSources.limits();
 
     expect(limits).toEqual({

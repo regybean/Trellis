@@ -1,19 +1,3 @@
-/**
- * `retrievalContextSchema` — unit tests.
- *
- * This file exists to protect the PERMISSIVE case, which is the counterintuitive
- * one. A future maintainer "hardening" the schema to require at least one Source
- * id would look like they were tightening security; what they would actually do
- * is convert every empty-scope Turn from a correct, silent retrieve-nothing into
- * a thrown validation error. That is invisible in review, and one assertion pins
- * it forever.
- *
- * The second case is `topK`. It has to be REQUIRED, because an optional key that
- * gets misspelled or refactored away is stripped silently, `get('topK')` returns
- * undefined, and retrieval reverts to an LLM-authored `topK` with no error at
- * all.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { retrievalContextSchema } from '../../../data-source';
@@ -53,8 +37,6 @@ describe('retrievalContextSchema', () => {
   });
 
   it("rejects a context with no filter — this is what turns Mastra's worst fail-open hole into a crash", () => {
-    // Passing no request context at all validates `{}`, so a required `filter`
-    // is the difference between a loud throw and a silent full-corpus read.
     expect(retrievalContextSchema.safeParse({}).success).toBe(false);
     expect(retrievalContextSchema.safeParse({ topK: 10 }).success).toBe(false);
   });

@@ -1,22 +1,3 @@
-/**
- * Verifies `tooling/bank/src/check-bank-tokens.mjs` against throwaway repos.
- *
- * The rule is a question about a whole repository — what is distributable, and
- * what this repo is called — so a case is a real git repo with real tracked
- * files and a real remote, the way `check-bank-paths.test.ts` does it. Nothing
- * is stubbed: the checker enumerates with `git ls-files` and asks git for the
- * remote.
- *
- * Three cases carry the weight. The allowlist, because `docs/bank.md` is
- * addressed to a consumer about consuming this repo and naming it there is
- * correct — a checker that flagged it would train the reader to ignore the
- * report. The derivation of what is distributable, because it comes from
- * `exclude` rather than a list here: content withheld from every consumer is
- * free to name whatever it likes. And the root manifest's script entries, which
- * are the one *line*-level exemption, so the rest of that same file stays in
- * scope.
- */
-
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// src/tests/backend -> repo root is five levels up.
 const repoRoot = resolve(here, '../../../../../');
 const CHECKER = join(repoRoot, 'tooling/bank/src/check-bank-tokens.mjs');
 
@@ -56,7 +36,6 @@ const inventory = (exclude: string[]) =>
     2,
   )}\n`;
 
-/** A bank owned by `octocat`, called `Widgets`, with one app called `storefront`. */
 function baseline(): Record<string, string> {
   return {
     'bank.paths.json': inventory(['apps', 'bank.paths.json', 'README.md']),
@@ -77,7 +56,6 @@ function baseline(): Record<string, string> {
   };
 }
 
-/** A throwaway repo holding exactly `files`, staged and with a remote. */
 function sandbox(files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), 'check-bank-tokens-'));
   sandboxes.push(dir);
@@ -93,14 +71,12 @@ function sandbox(files: Record<string, string>) {
       env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
     });
   git('init', '-q', '--initial-branch=main');
-  // The only place a repo is told its own name.
   git('remote', 'add', 'origin', 'git@github.com:octocat/Widgets.git');
   git('add', '-A');
 
   return dir;
 }
 
-/** Runs the checker, returning its exit code and both streams. */
 function run(files: Record<string, string>, args: string[] = []) {
   const result = spawnSync('node', [CHECKER, sandbox(files), ...args], {
     cwd: repoRoot,
@@ -144,10 +120,6 @@ describe('distributable content naming this repo', () => {
   });
 
   it('reads a patch body, which ships and lands in a dependency', () => {
-    // A patch is distributable content twice over: it arrives in the
-    // always-included bundle, and its added lines are injected into the
-    // consumer's node_modules. An extension left off the scanned list is an
-    // allowlist nobody wrote down.
     const { stderr } = run({
       ...baseline(),
       'patches/dep@1.0.0.patch': '+// Vendored from Widgets.\n',
@@ -174,11 +146,6 @@ describe('distributable content naming this repo', () => {
   });
 
   it('reads a hyphenated compound as naming what is inside it', () => {
-    // The false negative this rule ran with for its whole report-only period
-    // and beyond: a hyphen counted as a word character, so every compound built
-    // out of a name — `dev-<app>.log`, `<repo>-postgres`, `<repo>-<app>` — read
-    // as a word naming nobody. The gate reported zero while the repo carried
-    // its own name into an always-included bundle.
     const { stderr } = run({
       ...baseline(),
       'docs/guide.md':
@@ -193,8 +160,6 @@ describe('distributable content naming this repo', () => {
 
 describe('the two compounds a name is allowed to sit in', () => {
   it('leaves a package published under somebody else s scope alone', () => {
-    // `@t3-oss/env-nextjs` is that package's name. A consumer installs the same
-    // string whatever they call their apps, so it names nothing about us.
     const { status, stderr } = run({
       ...baseline(),
       'docs/guide.md': 'Built on `@t3-oss/env-storefront`, not the core one.\n',
@@ -214,8 +179,6 @@ describe('the two compounds a name is allowed to sit in', () => {
   });
 
   it('leaves a default the consumer can override from the environment', () => {
-    // The name is a fallback, replaced by exporting the variable, so the file
-    // runs correctly in their repo without an edit.
     const { status, stderr } = run({
       ...baseline(),
       'scripts/run.sh': 'PREFIX="${INFRA_CONTAINER_PREFIX:-Widgets-}"\n',
@@ -235,8 +198,6 @@ describe('the two compounds a name is allowed to sit in', () => {
   });
 
   it('reports the other occurrence on a line that carries both', () => {
-    // The exemptions are positions, not a verdict on the line: one occurrence
-    // can be an upstream package and the next the repo itself.
     const { stderr } = run({
       ...baseline(),
       'docs/guide.md': 'Built on `@t3-oss/env-storefront` for `Widgets`.\n',
@@ -265,7 +226,6 @@ describe('what it leaves alone', () => {
   });
 
   it('allows a root manifest script entry, which is one line to delete', () => {
-    // The baseline manifest has a `build:storefront` entry naming the app.
     const { status, stderr } = run(baseline());
 
     expect(status).toBe(0);
@@ -286,10 +246,6 @@ describe('what it leaves alone', () => {
   });
 
   it('does not lend the exemption to a dependency of the same name', () => {
-    // The exemption is per line and keyed on script names, so it has to be
-    // bounded to the `scripts` block — otherwise a dependency that happens to
-    // share a name with a script inherits an argument written for something
-    // else entirely.
     const { status, stderr } = run({
       ...baseline(),
       'package.json': `${JSON.stringify(
@@ -308,11 +264,6 @@ describe('what it leaves alone', () => {
   });
 
   it('bounds the exemption by key position, not by braces in a script body', () => {
-    // A script body is a shell command, so it holds braces and brackets of its
-    // own. Tracking depth over the raw text counts those too: one unbalanced
-    // bracket moves where the block is thought to end, and the exemption
-    // silently covers — or stops covering — the wrong lines. Here the body is
-    // deliberately unbalanced and the offending line sits after `scripts`.
     const { status, stderr } = run({
       ...baseline(),
       'package.json': `${JSON.stringify(
@@ -329,15 +280,12 @@ describe('what it leaves alone', () => {
       )}\n`,
     });
 
-    // Exactly one: the description. The script entries stay exempt, and the
-    // unbalanced body neither un-exempts them nor swallows the line after.
     expect(status).toBe(1);
     expect(stderr).toContain('package.json:');
     expect(stderr).toContain('1 distributable lines name');
   });
 
   it('ignores content `exclude` withholds from every consumer', () => {
-    // README.md names both, and is on `exclude`.
     const { stderr } = run(baseline());
 
     expect(stderr).not.toContain('README.md');

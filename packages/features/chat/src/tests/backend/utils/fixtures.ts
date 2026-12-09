@@ -1,31 +1,14 @@
-/**
- * Test Fixtures
- *
- * Factory functions for creating test data. Conversations and messages are now
- * persisted by Mastra Memory (threads/messages), so fixtures seed via the memory
- * API rather than a chat-owned table.
- */
-
 import { memory } from '@acme/rag';
 import { nsKey, redis } from '@acme/redis';
 
-/**
- * Generate a random UUID (v4-like format)
- */
 function generateId(): string {
   return crypto.randomUUID();
 }
 
-/**
- * Create a test user ID
- */
 export function createTestUserId(suffix?: string): string {
   return `user_test_${suffix ?? generateId().slice(0, 8)}`;
 }
 
-/**
- * Create a test session ID
- */
 export function createTestSessionId(): string {
   return generateId();
 }
@@ -35,9 +18,6 @@ export interface CreateTestChatOptions {
   userId?: string;
 }
 
-/**
- * Create a Conversation (Mastra Memory thread) in the test database.
- */
 export async function createTestChat(opts: CreateTestChatOptions = {}) {
   const sessionId = opts.sessionId ?? createTestSessionId();
   const userId = opts.userId ?? createTestUserId();
@@ -58,9 +38,6 @@ export interface CreateTestMessageOptions {
   text?: string;
 }
 
-/**
- * Persist a single Message to a Conversation in the test database.
- */
 export async function createTestMessage(opts: CreateTestMessageOptions) {
   const role = opts.role ?? 'user';
   const text = opts.text ?? 'Test message';
@@ -81,9 +58,6 @@ export async function createTestMessage(opts: CreateTestMessageOptions) {
   return { sessionId: opts.sessionId, role, text };
 }
 
-/**
- * Create a Conversation pre-seeded with alternating user/assistant Messages.
- */
 export async function createTestChatWithMessages(opts: {
   userId?: string;
   sessionId?: string;
@@ -111,9 +85,6 @@ export async function createTestChatWithMessages(opts: {
   return { chat, messages: createdMessages };
 }
 
-/**
- * Set up Redis credits for a test user
- */
 export async function setupTestCredits(
   userId: string,
   tier: 'free' | 'pro' | 'enterprise' = 'free',
@@ -123,9 +94,6 @@ export async function setupTestCredits(
   await redis.set(key, remaining.toString());
 }
 
-/**
- * Get current credit count for a test user
- */
 export async function getTestCredits(
   userId: string,
   tier: 'free' | 'pro' | 'enterprise' = 'free',

@@ -1,10 +1,3 @@
-/**
- * The reaper toggle: off by default, and an outer value wins.
- *
- * The rule is a function over a record, so the branch a CI runner takes is
- * assertable here without a run that has `TESTCONTAINERS_RYUK_DISABLED` set —
- * and without touching the real environment, which stays real.
- */
 import { describe, expect, it } from 'vitest';
 
 import { ryukDisabled } from '../../../containers';

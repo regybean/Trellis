@@ -7,8 +7,6 @@ export const Route = createFileRoute('/')({
   component: HomeRoute,
 });
 
-// App-owned home — same product, a denser/darker "console landing" framing than
-// the Next.js app's centered hero.
 function HomeRoute() {
   return (
     <div className="mx-auto flex min-h-full max-w-4xl flex-col justify-center gap-8 px-6 py-16">

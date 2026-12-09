@@ -1,7 +1,3 @@
-/**
- * `check-imports` as a command: the exit code, the root argument, and that a
- * failure prints enough to act on without opening anything else.
- */
 import { afterAll, describe, expect, it } from 'vitest';
 
 import {

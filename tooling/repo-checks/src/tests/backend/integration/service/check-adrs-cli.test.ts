@@ -1,15 +1,3 @@
-/**
- * `check-adrs` as a command: the exit code, the summary shape, and the two
- * things only a real repo shows — that it reads the git index rather than the
- * working directory, and that a root ADR and a package ADR sharing a number is
- * fine.
- *
- * That last case carries as much weight as any failure. A checker that flagged
- * it would force exactly the renumbering the per-directory rule exists to
- * avoid, and renumbering re-breaks every link.
- *
- * ADR filenames are built, never written as literals — see the unit tests.
- */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -31,7 +19,6 @@ const adr = (number: number, slug: string) =>
 const body = (title: string, status = 'accepted') =>
   `# ${title}\n\n**Status:** ${status}\n\nBecause of a trade-off worth recording.\n`;
 
-/** One root ADR, one package ADR, and the row that links the package. */
 const baseline = (): Record<string, string> => ({
   'GLOSSARY-MAP.md': `| \`packages/shared/alpha/\` | [ADRs](${alphaAdrDir}) |\n`,
   [`${ADR_DIR}/${adr(1, 'a-root-decision')}`]: body('A root decision'),
@@ -111,8 +98,6 @@ describe('what it reads', () => {
     const root = createRepoFixture({ files: baseline(), tracked: true });
     const missing = adr(9, 'a-decision-that-moved');
 
-    // The same dead citation the tracked case fails on, written after the
-    // index was built — this is what keeps `node_modules` out of the scan.
     writeFileSync(
       join(root, 'untracked.md'),
       `See [the decision](${ADR_DIR}/${missing}).\n`,

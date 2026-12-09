@@ -11,7 +11,6 @@ const GENERIC_SYSTEM_PROMPT = `You are a helpful Q&A assistant that answers ques
                 3. If the information given is insufficient to provide a useful answer, explicitly state that you do not know the answer.
                 `;
 
-// Keyed by NEXT_PUBLIC_WEBAPP so the same chat feature can serve multiple apps.
 export const NextjsAppInfo: AppInfo = {
   pageTitle: 'Acme Assistant',
   pageDescription:

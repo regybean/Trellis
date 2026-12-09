@@ -1,27 +1,4 @@
-/**
- * `syncStripeDataToKV` against localstripe — the legacy Plans fallback, proven
- * rather than assumed.
- *
- * ../../../../../docs/adr/0001-localstripe-dev-billing.md decision 3 rests on a
- * claim about a server we don't control: localstripe predates Stripe's Prices
- * API, so subscription items carry `plan` and omit `price` entirely, which is
- * why `buildSubscriptionCache` reads `price ?? plan` and `syncStripeDataToKV`
- * skips the `data.items.data.price` expand. The sibling `stripe-sync.test.ts`
- * covers the same fallback over a hand-written fake — useful for the shapes
- * real Stripe returns, but it can only confirm what we already believed about
- * localstripe.
- *
- * So this file asserts the premise first (the item really does arrive with
- * `plan` and no `price`) and the consequence second (the cache still lands the
- * right price and product). If localstripe ever grows the Prices API, the first
- * assertion fails and the fallback can go — rather than the fallback quietly
- * becoming dead code nothing notices.
- *
- * `@acme/subscriptions` is real (setup.ts mocks only its `credits` façade), so
- * the assertions read the cache back through the same public API the app uses,
- * against the suite's isolated Redis DB, rather than spying on
- * `setSubscriptionCache`.
- */
+// See ../../../../../docs/adr/0001-localstripe-dev-billing.md
 
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -49,14 +26,6 @@ beforeEach(async () => {
   await flushTestDb();
 });
 
-/**
- * Put a real active subscription in localstripe for a fresh user, the way the
- * dev grant does: attach the built-in test card as the customer's default so
- * the first invoice is paid, then subscribe on the tier's seeded plan.
- *
- * Deliberately the SDK rather than `setUserTier`, so the subject of this file
- * stays the sync and its cache mapper.
- */
 async function subscribeOnSeededPlan(productId: string) {
   const stripe = getStripe();
   const userId = createTestUserId();
@@ -92,8 +61,6 @@ describe('syncStripeDataToKV against localstripe', () => {
       planIds.standardPlanId,
     );
 
-    // The same list call the service makes, with the same localstripe-mode
-    // expands — so what is inspected is what `buildSubscriptionCache` is handed.
     const subscriptions = await getStripe().subscriptions.list({
       customer: customerId,
       status: 'all',
@@ -116,8 +83,6 @@ describe('syncStripeDataToKV against localstripe', () => {
 
     await syncStripeDataToKV(customerId);
 
-    // `priceId` comes off `plan.id` through the `price?.id ?? plan?.id` read,
-    // and `product` off `plan.product` through `price?.product ?? plan?.product`.
     expect(await getUserSubscriptionFromRedis(userId)).toMatchObject({
       status: 'active',
       priceId: planId,
@@ -125,9 +90,6 @@ describe('syncStripeDataToKV against localstripe', () => {
     });
   });
 
-  // The product is what the fallback exists to deliver: `getSubscriptionType`
-  // compares it against the env plan ids, so losing it to the missing `price`
-  // would silently downgrade every paid user to Basic.
   it('resolves the tier the plan product maps to', async () => {
     const { userId, customerId } = await subscribeOnSeededPlan(
       planIds.proPlanId,

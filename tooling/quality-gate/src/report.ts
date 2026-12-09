@@ -1,34 +1,15 @@
-/**
- * What the gate says when it is done: the assembled log and the summary.
- *
- * Both are functions over the settled results and nothing else, so the exact
- * text is assertable without running a stage — which matters because this text
- * *is* the gate's interface. It prints nothing for minutes, then one summary a
- * human reads and one log an agent greps for the stage that failed.
- *
- * The stage durations overlap, since only `build` runs serial-before the rest,
- * so the column is for finding the long pole and the summary says so rather
- * than leaving a reader to add it up against the elapsed time.
- */
 import type { StageResult } from './stages';
 
-/** PASS or FAIL, as the summary prints it. */
 export function verdict(result: StageResult) {
   return result.code === 0 ? 'PASS' : 'FAIL';
 }
 
-/** Every stage that failed, in table order. */
 export function failedStages(results: readonly StageResult[]) {
   return results
     .filter((result) => result.code !== 0)
     .map((result) => result.stage.name);
 }
 
-/**
- * A duration at the scale it is: whole minutes and seconds once it passes a
- * minute, hundredths below that. Sub-second stages are the ones that lose
- * precision, and they are the ones nobody is reading.
- */
 export function formatDuration(ms: number) {
   if (ms >= 60_000) {
     const seconds = Math.floor((ms % 60_000) / 1000);
@@ -38,7 +19,6 @@ export function formatDuration(ms: number) {
   return `${Math.floor(ms / 1000)}.${String(hundredths).padStart(2, '0')}s`;
 }
 
-/** The long pole: the stage that took longest, table order breaking a tie. */
 export function slowestStage(results: readonly StageResult[]) {
   return results.reduce<StageResult | undefined>(
     (slowest, result) =>
@@ -47,15 +27,6 @@ export function slowestStage(results: readonly StageResult[]) {
   );
 }
 
-/**
- * Turbo's own accounting, totalled across the stages that go through it: how
- * many of the tasks it was asked for were cached, and how many actually ran.
- * The standalone stages are not turbo-cached and always run, so they are not
- * in it.
- *
- * Every capture is defaulted: an output that does not carry the line must
- * leave the rest of the summary intact rather than take it down.
- */
 export function turboCache(results: readonly StageResult[]) {
   let cached = 0;
   let total = 0;
@@ -73,13 +44,6 @@ export function turboCache(results: readonly StageResult[]) {
   return total > 0 ? { cached, total } : undefined;
 }
 
-/**
- * The assembled log: a dated freshness header, then every stage's output in
- * table order behind its own banner.
- *
- * The header is the same one every mirrored log file in `logs/` carries, so
- * staleness reads the same way here as it does for the dev-server files.
- */
 export function assembleLog(results: readonly StageResult[], startedAt: Date) {
   const header = `# quality-gate started ${startedAt.toISOString().replace(/\.\d+Z$/, 'Z')}\n`;
 
@@ -91,13 +55,10 @@ export function assembleLog(results: readonly StageResult[], startedAt: Date) {
 }
 
 interface SummaryContext {
-  /** Wall-clock time the whole run took. */
   readonly elapsedMs: number;
-  /** Where the assembled log was written, as the reader should type it. */
   readonly logPath: string;
 }
 
-/** The summary block, verdict line included, exactly as it is printed. */
 export function formatSummary(
   results: readonly StageResult[],
   { elapsedMs, logPath }: SummaryContext,

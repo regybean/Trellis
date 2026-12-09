@@ -9,11 +9,6 @@ import { billingError, BillingErrorCode } from '../../utils/stripe-errors';
 import { getStripe, localstripeMode } from './stripe-client';
 import { syncStripeDataToKV } from './stripe-sync';
 
-/**
- * Resolve (or create) the Stripe customer for a user, without the active-
- * subscription guard in findOrCreateCustomer — setUserTier intentionally
- * re-grants over an existing subscription.
- */
 async function resolveCustomerId(
   email: string,
   userId: string,
@@ -53,25 +48,10 @@ async function findPlanForProduct(productId: string): Promise<Stripe.Plan> {
   return plan;
 }
 
-/**
- * Admin-only, localstripe-only: move a user to a billing tier directly, with no
- * Stripe Checkout. Cancels any existing subscription first (so tier changes and
- * downgrades don't stack), then for a paid tier attaches localstripe's test
- * card and creates an active subscription on the matching plan. 'Basic' just
- * cancels. Syncs Redis immediately so the admin UI is deterministic.
- *
- * Guarded on localstripe mode so it can never run against real Stripe.
- */
 export async function setUserTier(args: {
   userId: string;
   email: string;
   tier: SubscriptionTier;
-  /**
-   * The Stripe product the paid tier maps to. A billing-env plan id, resolved
-   * on the client from `useBillingConfig` and threaded through the mutation —
-   * so this dev-only tool needs no server-side plan-ID env. Unused for `Basic`
-   * (which just cancels).
-   */
   productId?: string;
 }): Promise<STRIPE_SUB_CACHE> {
   const { userId, email, tier, productId } = args;
@@ -87,8 +67,6 @@ export async function setUserTier(args: {
   const stripe = getStripe();
   const customerId = await resolveCustomerId(email, userId);
 
-  // Clean slate: cancel any non-canceled subscription so a tier change doesn't
-  // leave the customer on two plans.
   const existing = await stripe.subscriptions.list({
     customer: customerId,
     status: 'all',

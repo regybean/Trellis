@@ -1,38 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * The narrow entry: an app passes the one field that is its own.
- *
- * Four of the five values `initTelemetry` used to be handed were the same read
- * at every call site — the version off `npm_package_version`, the endpoint and
- * the off switch from this slice's env, debug off `NODE_ENV`. They are read
- * inside the slice now, so the composition is asserted here, once, instead of
- * being trusted at four app boundaries no test reaches.
- *
- * `telemetryConfigFromEnv` is asserted through a relative import because it is
- * internal on purpose: a caller handed the assembled bag could assemble a
- * different one, which is the thing being removed. It is also the level where
- * the four values are visible without starting an SDK.
- *
- * No test here starts one, for the reason `plan.test.ts` gives: the suite runs
- * one non-isolated worker, so a started SDK patches the runtime for everything
- * after it. That rules out the enabled path through the narrow entry, so the
- * switch is stubbed off before it is called. The enabled-with-no-endpoint throw
- * is unreachable from the narrow entry by construction — this slice's env
- * resolves the endpoint to a URL or fails validating itself — so it is asserted
- * on the full-config form, in `plan.test.ts`.
- */
-
-/** Any app's literal. This one is a stand-in, not one of this repo's. */
 const APP = 'acme-web';
 
-/** The authored development endpoint — `src/env.ts`'s `default` profile. */
 const AUTHORED_ENDPOINT = 'http://localhost:4318/v1/traces';
 
-/**
- * `env.ts` resolves its profile at module load, so an override is exercised by
- * stubbing the variable and re-importing — what a container does at boot.
- */
 async function configFor(serviceName: string) {
   vi.resetModules();
   const { telemetryConfigFromEnv } = await import('../../../config');

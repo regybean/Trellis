@@ -1,13 +1,3 @@
-/**
- * `check-portable` as a command, against a repo with one violation of each rule.
- *
- * The rules have unit tests over values. What only a process shows is what the
- * gate does with them: every violation reported, the exit code non-zero, and
- * the exempt paths silent.
- *
- * Offending references are built rather than written as literals — this file is
- * scanned by the real gate run too.
- */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -39,7 +29,6 @@ const body = (title: string) =>
 const rootAdr = `${ADR_DIR}/${adr(1, 'a-root-decision')}`;
 const uiAdr = `${UI}/${ADR_DIR}/${adr(1, 'a-ui-decision')}`;
 
-/** A repo with two ADRs, an app, and nothing that offends any rule. */
 const clean = (): Record<string, string> => ({
   'package.json': manifest({ name: 'fixture' }),
   [rootAdr]: body('A root decision'),
@@ -49,13 +38,6 @@ const clean = (): Record<string, string> => ({
   'apps/web/package.json': manifest({ name: '@fixture/web' }),
 });
 
-/**
- * The paths `bank.paths.json` withholds from every consumer.
- *
- * Narrowed rather than asserted: a field that is not the shape expected reads
- * as absent, so the assertion below fails on a missing path with its own
- * diagnostic instead of on a `TypeError` from a cast that was never true.
- */
 function withheldPaths(inventory: string) {
   const parsed: unknown = JSON.parse(readFileSync(inventory, 'utf8'));
   const exclude =
@@ -95,11 +77,8 @@ describe('a repo with nothing to report', () => {
 describe('a repo violating each rule once', () => {
   const offending = (): Record<string, string> => ({
     ...clean(),
-    // 1. a number with no path, and 3. an issue reference.
     [`${UI}/src/index.ts`]: `// Rationale: ${bareRef(1)}.\n// Deferred: ${issueRef(126)}.\nexport const x = 1;\n`,
-    // 2. an ADR path resolving outside the citing package.
     [`${UI}/GLOSSARY.md`]: `See [it](../../../${rootAdr}).\n`,
-    // 4. a distributed document naming an app.
     [rootAdr]: `${body('A root decision')}It applies to apps/web.\n`,
   });
 
@@ -129,8 +108,6 @@ describe('a repo violating each rule once', () => {
     expect(stderr).toContain(PORTABLE_HELP);
   });
 
-  // Driven off the constant rather than a list here, so adding a file to the
-  // exemption is the same edit as claiming a test for it.
   it.each([...NOT_DISTRIBUTED])(
     'leaves %s alone — its subject is this repo, so it is never distributed',
     (path) => {
@@ -153,10 +130,6 @@ describe('a repo violating each rule once', () => {
   });
 
   it('reads a patch body, which a package manager injects into a dependency', () => {
-    // A patch is distributed content twice over: it ships, and its added lines
-    // end up in a consumer's node_modules. An extension left off the scanned
-    // list is an exemption nobody wrote down, which is how this one went
-    // unnoticed while carrying both a bare citation and an issue number.
     const { stderr } = check({
       ...clean(),
       'patches/dep@1.0.0.patch': `+// ${bareRef(1)}, ${issueRef(126)}.\n`,
@@ -191,17 +164,6 @@ describe('the repo it lives in', () => {
     expect(stdout).toContain('carry no reference that only resolves here');
   });
 
-  // `NOT_DISTRIBUTED` is a constant here on purpose — the rules must hold in a
-  // consumer repo, which has no inventory to read. The cost is that it states
-  // an answer owned by `bank.paths.json`, so the assertion below catches the
-  // two drifting apart: move an exempt file into a bundle and the exemption
-  // becomes a hole in the rule instead of a statement about content nobody
-  // receives.
-  //
-  // That claim is only meaningful where there is an offer to compare against.
-  // This suite ships to every consumer and no consumer has an inventory, so
-  // there it declines to run — named as skipped, rather than failing on a file
-  // only a bank holds, and rather than passing vacuously off an empty set.
   const inventory = join(repoRoot(), 'bank.paths.json');
   const isBank = existsSync(inventory);
 

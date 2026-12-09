@@ -1,6 +1,5 @@
 'use client';
 
-// packages/ui-shared/src/hooks/useGenericErrorHandler.ts
 import type { TRPCClientErrorLike } from '@trpc/client';
 import type { AnyRouter } from '@trpc/server';
 import React, { useCallback } from 'react';
@@ -15,8 +14,7 @@ export function useGenericErrorHandler<
   TRouter extends AnyRouter = AnyRouter,
 >() {
   return useCallback((error?: TRPCClientErrorLike<TRouter>) => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const code = error?.data?.code;
+    const code: unknown = error?.data?.code;
     const message = error?.message;
 
     if (code === 'TOO_MANY_REQUESTS') {

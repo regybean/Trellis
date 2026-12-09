@@ -1,13 +1,3 @@
-/**
- * useTierAdmin — integration/hooks.
- *
- * The hook's contract: `setTier(tier, onDone)` fires the admin setUserTier
- * mutation, runs `onDone` on success, and exposes isPending/isSuccess/error.
- * On success it also invalidates the user-subscription / rate-limit / credit
- * caches. Drive the real hook through a real QueryClient with the network faked
- * at the HTTP boundary (MSW). Assert returned state + that onDone fired — never
- * spy on the mutation.
- */
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { TRPCError } from '@trpc/server';
 import { setupServer } from 'msw/node';

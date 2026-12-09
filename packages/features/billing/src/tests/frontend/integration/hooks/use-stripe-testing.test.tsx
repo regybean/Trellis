@@ -1,14 +1,3 @@
-/**
- * useStripeTesting — integration/hooks.
- *
- * The hook's contract: create a demo Checkout session and run the tier-gated
- * feature-test queries, branching on the TYPED billing error code carried in the
- * tRPC error message (stripe-errors.ts) — no substring matching. Drive the real
- * hook through a real QueryClient with the network faked at the HTTP boundary
- * (MSW). Toasts are asserted as DOM text via the real <ToastContainer /> (never
- * mock react-toastify); the typed-error branch is proven by asserting the
- * specific mapped toast text, not by inspecting which handler fired.
- */
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { TRPCError } from '@trpc/server';
 import { setupServer } from 'msw/node';
@@ -97,7 +86,6 @@ describe('useStripeTesting', () => {
 
     act(() => result.current.testCheckout('price_standard_test'));
 
-    // Proves the structural (typed-code) branch, not substring matching.
     expect(
       await screen.findByText(/you already have an active subscription/i),
     ).toBeInTheDocument();

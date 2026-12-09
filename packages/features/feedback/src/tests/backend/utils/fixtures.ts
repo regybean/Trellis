@@ -1,11 +1,3 @@
-/**
- * Test Fixtures
- *
- * Factory helpers for feedback tests. Conversations and messages are persisted
- * by Mastra Memory, so fixtures seed via the memory API and return the generated
- * message id (needed to target feedback).
- */
-
 import { memory } from '@acme/rag';
 import { nsKey, redis } from '@acme/redis';
 
@@ -21,9 +13,6 @@ export function createTestSessionId(): string {
   return generateId();
 }
 
-/**
- * Create a Conversation (Mastra Memory thread) in the test database.
- */
 export async function createTestThread(
   opts: {
     sessionId?: string;
@@ -42,9 +31,6 @@ export async function createTestThread(
   return { sessionId, userId };
 }
 
-/**
- * Persist a single assistant Message and return its id (the feedback target).
- */
 export async function createTestMessage(opts: {
   sessionId: string;
   userId: string;
@@ -71,10 +57,6 @@ export async function createTestMessage(opts: {
   return { messageId };
 }
 
-/**
- * Create a Conversation seeded with one assistant Message. Returns the ids a
- * feedback test needs: the owning user, the thread, and the message.
- */
 export async function createTestThreadWithMessage(
   opts: {
     userId?: string;

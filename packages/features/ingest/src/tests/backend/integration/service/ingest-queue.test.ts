@@ -1,11 +1,3 @@
-/**
- * enqueueIngestJob — service (integration) test.
- *
- * The sole enqueuer, against a real BullMQ queue (testcontainer Redis). Asserts
- * the two contract knobs the ticket pins: `jobId` dedup (one job per batch even
- * on a repeat enqueue) and NO auto-retry (no `attempts`/`backoff`).
- */
-
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { IngestJob } from '../../../../api/services/ingest-queue';

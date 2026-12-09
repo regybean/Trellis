@@ -1,7 +1,3 @@
-/**
- * The `exports` convention, asserted as what it is: a rule over a name and a
- * map. It had no tests until it could be called this way.
- */
 import { describe, expect, it } from 'vitest';
 
 import { checkExports, isGoverned, validateExports } from '../../../exports';
@@ -37,8 +33,6 @@ describe('the export vocabulary', () => {
   });
 
   it('reports only the key when it is unregistered, not its shape as well', () => {
-    // The old checker `continue`d here too: an unknown key's entry shape is
-    // noise until the key itself is a decision.
     expect(
       validateExports('@acme/ui', { './styles': 'anything' }),
     ).toHaveLength(1);

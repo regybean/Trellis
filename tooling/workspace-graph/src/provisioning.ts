@@ -1,40 +1,3 @@
-/**
- * What the packages present in a closure declare about provisioning the local
- * stack — the two answers behind `pnpm dev`, `pnpm preview` and `pnpm infra:up`:
- * which of the compose profiles a closure declares actually need starting, and
- * what values `compose.yaml` interpolates when they do.
- *
- * Both are DISCOVERED from the closure this package already derives, so the
- * caller passes nothing and the answer is whatever packages the checkout
- * contains. Before that, these were functions over five named provider values —
- * Stripe's connection, the models roles, the db/rag/redis profiles — which the
- * root scripts imported from `packages/` by relative path and handed in. Every
- * new slice with infra therefore edited this file and a root script, and a
- * checkout without those five packages could not run `pnpm dev` at all.
- *
- * Ownership is inverted instead: each package declares its own contribution
- * beside its infra metadata, under two manifest keys.
- *
- *   - `acme.provisioning` names a module exporting `PROVISIONING`, a record of
- *     compose-profile name to what this package supplies for it: the `compose`
- *     values, and `needed: false` when the authored configuration turns out not
- *     to want the service after all (real Stripe needs no localstripe
- *     container). Code, because those are authored values a JSON manifest
- *     cannot compute.
- *   - `acme.seeds` maps a profile to a `package.json` script in the same
- *     package, run once that profile is up. A plain string, so a package that
- *     only needs seeding declares no module.
- *
- * Discovery merges what it finds over the profiles the closure declares
- * (`acme.infra`) and nothing else: a contribution to a profile no package in
- * the closure asked for has nothing to provision.
- *
- * The declared values are the AUTHORED development ones and never `process.env`
- * — these decide what to PROVISION, so an operator's override would be the
- * wrong input, and in the compose case a circular one, since `compose.sh`
- * exports this output back into the environment. Keeping that rule is the
- * declaring package's job now; it is the one reading its own profile.
- */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -113,15 +76,6 @@ export function declaredSeeds(pkg: WorkspacePackage) {
   );
 }
 
-/**
- * The `PROVISIONING` export of one package's module.
- *
- * Loaded with a plain dynamic `import()` of the file URL, so the module is the
- * package's own source in the caller's loader — `tsx` for the root scripts,
- * vitest for a test. A module that is declared but unreadable, or that exports
- * the wrong shape, throws naming the package: a consumer's `pnpm dev` must fail
- * at the thing it asked for rather than quietly provision less.
- */
 async function readDeclaration(
   pkg: WorkspacePackage,
   module: string,
@@ -142,8 +96,6 @@ async function readDeclaration(
     );
   }
 
-  // Rebuilt key by key as it is checked, so what comes back is narrowed by
-  // construction rather than asserted to be.
   const contributions: Record<string, ProfileProvisioning> = {};
   for (const [profile, contribution] of Object.entries(declaration)) {
     const at = `${pkg.name}: PROVISIONING.${profile}`;
@@ -177,7 +129,6 @@ async function readDeclaration(
   return contributions;
 }
 
-/** One profile under construction, before it is frozen into the result. */
 interface Merging {
   needed: boolean;
   compose: Record<string, string>;
@@ -204,14 +155,12 @@ export async function discoverProfiles(
   const merged = new Map<string, Merging>(
     candidates.map((name) => [name, { needed: true, compose: {}, seeds: [] }]),
   );
-  /** Which package supplied each compose value, for the conflict message. */
   const suppliers = new Map<string, WorkspacePackage>();
 
   const declared = packages.flatMap((pkg) => {
     const module = provisioningModule(pkg);
     return module ? [{ pkg, module }] : [];
   });
-  // Loaded together rather than in sequence: each is an independent import.
   const declarations = await Promise.all(
     declared.map(async ({ pkg, module }) => ({
       pkg,
@@ -228,7 +177,7 @@ export async function discoverProfiles(
   for (const { pkg, declaration } of declarations) {
     for (const [profile, contribution] of Object.entries(declaration)) {
       const target = merged.get(profile);
-      if (!target) continue; // nothing in this closure asked for the service
+      if (!target) continue;
       if (contribution.needed === false) target.needed = false;
 
       for (const [key, value] of Object.entries(contribution.compose ?? {})) {

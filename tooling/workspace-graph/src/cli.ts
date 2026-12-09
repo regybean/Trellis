@@ -1,25 +1,7 @@
-/**
- * The convention every repo checker follows: find the repo root, collect what
- * is wrong, then report it and set an exit code accordingly.
- *
- * The three checkers expressed this four ways in three dialects, down to two
- * different failure glyphs, and one of them derived its root from its own file's
- * depth with no argument override — which is both why it could not be aimed at a
- * fixture and why it had no tests. So the root comes from git (a checker that
- * resolves to the wrong directory finds nothing to check and passes while
- * enforcing nothing), an argument overrides it, and the report is a pure
- * function of the collected violations with a thin exit on top.
- */
 import { execFileSync } from 'node:child_process';
 import { writeSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-/**
- * The repo root, according to git.
- *
- * Asked of git rather than derived from a file's location, so moving a checker
- * between directories cannot change the directory it checks.
- */
 export function repoRoot(cwd: string = process.cwd()): string {
   try {
     return execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -57,7 +39,6 @@ export interface Violations {
   warn(message: string): void;
 }
 
-/** A fresh, empty collector. */
 export function collectViolations(): Violations {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -76,7 +57,6 @@ export function collectViolations(): Violations {
 export interface ReportOptions {
   /** The checker's own name, as it appears in its failure line. */
   readonly name: string;
-  /** What it found. */
   readonly violations: Violations;
   /** The one line printed when nothing is wrong. */
   readonly summary: string;
@@ -84,7 +64,6 @@ export interface ReportOptions {
   readonly help?: string;
 }
 
-/** A report, before anything is written or exited. */
 export interface Report {
   readonly stdout: string;
   readonly stderr: string;

@@ -1,10 +1,5 @@
 import { z } from 'zod/v4';
 
-/**
- * A JSON document arriving as text. Kept separate from `jsonEnv` so the failure
- * is reported as itself — `Expected JSON…` naming the variable's own path —
- * rather than as a shapeless union error.
- */
 const jsonText = z.string().transform((raw, ctx) => {
   try {
     const parsed: unknown = JSON.parse(raw);

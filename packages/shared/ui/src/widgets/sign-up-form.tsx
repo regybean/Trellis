@@ -32,16 +32,8 @@ export function SignUpForm({
   signInHref = '/sign-in',
   className,
 }: SignUpFormProps) {
-  // See `SignInForm`: the rejection and the in-flight flag are the form's, not
-  // the caller's.
   const [error, setError] = useState<string | null>(null);
 
-  // The form validates against `signUpFormSchema` (the rendered fields), then
-  // re-parses through `signUpSchema` to build the payload. That second parse is
-  // what applies the name's `trim()` and drops `confirmPassword` — the form-only
-  // field — so the caller receives exactly `SignUpCredentials` without the
-  // payload being assembled by hand. It cannot throw: the wider schema extends
-  // the narrower one and has already passed.
   const form = useForm({
     defaultValues: { name: '', email: '', password: '', confirmPassword: '' },
     validators: { onSubmit: signUpFormSchema },

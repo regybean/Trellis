@@ -6,10 +6,6 @@ import { describe, expect, it } from 'vitest';
 import type { UserManagementRole, UserManagementUser } from '../../../../index';
 import { UserDetailedManagement, UserManagement } from '../../../../index';
 
-// The role mutation is observed through what it renders — the harness holds the
-// role in state, so a promotion shows up as the rendered badge changing —
-// rather than through a mock call count.
-
 const ada: UserManagementUser = {
   id: 'usr_ada',
   name: 'Ada Lovelace',
@@ -33,7 +29,6 @@ const grace: UserManagementUser = {
 /** The role badge renders the raw union; `capitalize` is CSS, not text. */
 const roleBadge = (role: UserManagementRole) => screen.getByText(role);
 
-/** A `setRole` for the cases that assert rendering rather than mutation. */
 const ignoreRole = () => Promise.resolve();
 
 function DetailHarness({ initialRole }: { initialRole: UserManagementRole }) {
@@ -47,7 +42,6 @@ function DetailHarness({ initialRole }: { initialRole: UserManagementRole }) {
   );
 }
 
-/** Open the role menu and pick an item from it. */
 async function chooseRole(
   user: ReturnType<typeof userEvent.setup>,
   item: RegExp,

@@ -1,8 +1,3 @@
-/**
- * `acme.infra`, which had no validator anywhere — so a typo was accepted and
- * produced a compose profile matching no service, and the symptom was a
- * container that never started.
- */
 import { describe, expect, it } from 'vitest';
 
 import {

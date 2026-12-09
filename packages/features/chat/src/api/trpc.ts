@@ -14,33 +14,17 @@ import {
   withTimingLog,
 } from '@acme/trpc';
 
-/**
- * Chat's Drizzle client, instrumented for tracing once at module load. Routers
- * import it directly rather than reading it off `ctx.db`: it is a module
- * singleton, no test ever swaps it, and threading it through a middleware only
- * bought a second name for the same object.
- */
 export const db = createDb();
 
 instrumentDrizzleClient(db, { dbSystem: 'postgresql' });
 
-/**
- * Chat's request context — the neutral base the app adapter injects, plus the
- * `EntitlementsProvider`. Chat meters credits inline in `send` and refunds
- * through the same seam in `reconcileTurn`
- * ([ADR 0006](../../docs/adr/0006-credits-metered-in-the-turn-control-plane.md)),
- * so it names the provider it resolves against. The substrate names it for
- * nobody, and no longer carries it as a type parameter either.
- */
+// See ../../docs/adr/0006-credits-metered-in-the-turn-control-plane.md
 export interface ChatContext extends BaseContext {
   entitlements: EntitlementsProvider;
 }
 
 const t = initTRPC.context<ChatContext>().create(trpcConfig);
 
-// The shared middleware stack, composed against chat's own concrete context.
-// The bodies live once in `@acme/trpc` as plain async helpers; only this wiring
-// is per-feature.
 const telemetry = t.middleware(({ next, path, type, ctx }) =>
   withProcedureSpan({ path, type, userId: ctx.session.user?.id }, next),
 );
@@ -60,12 +44,6 @@ export const adminProcedure = publicProcedure.use(admin);
 
 const conversationInput = z.object({ sessionId: z.uuid() });
 
-// Loads and verifies ownership of the Conversation named by `sessionId`,
-// injecting the verified thread as `ctx.conversation`. Ownership becomes
-// structural: a procedure built on this cannot touch a Conversation it has not
-// checked. Absent threads are tolerated (injected as `null`) — `stream` and
-// `create` legitimately run before the thread is stamped. A thread owned by
-// another user throws FORBIDDEN inside the adapter.
 export const ownedConversationProcedure = protectedProcedure.use(
   async ({ ctx, getRawInput, next }) => {
     const { sessionId } = conversationInput.parse(await getRawInput());
@@ -77,8 +55,6 @@ export const ownedConversationProcedure = protectedProcedure.use(
   },
 );
 
-// Like `ownedConversationProcedure`, but the Conversation must already exist:
-// an absent thread throws NOT_FOUND, so `ctx.conversation` is injected non-null.
 export const existingConversationProcedure = protectedProcedure.use(
   async ({ ctx, getRawInput, next }) => {
     const { sessionId } = conversationInput.parse(await getRawInput());
@@ -98,11 +74,6 @@ export const existingConversationProcedure = protectedProcedure.use(
 
 const conversationIdInput = z.object({ conversationId: z.uuid() });
 
-// The durable-stream sibling of `ownedConversationProcedure`: identical
-// load-and-verify ownership, but keyed on `conversationId` (the vocabulary the
-// `send`/`stop`/`reconcileTurn` control plane speaks) rather than `sessionId`.
-// Absent threads are tolerated — `send` runs before the first Turn stamps the
-// thread, and `stop`/`reconcileTurn` are safe no-ops against an absent one.
 export const ownedConversationByIdProcedure = protectedProcedure.use(
   async ({ ctx, getRawInput, next }) => {
     const { conversationId } = conversationIdInput.parse(await getRawInput());

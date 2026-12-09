@@ -34,17 +34,6 @@ function TooltipTrigger({
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
-/**
- * Themed on the `popover` token pair, not `foreground`/`background`.
- *
- * The shadcn default is `bg-foreground text-background`, which inverts with the
- * theme rather than following it — correct-looking in light mode and a white
- * slab under `.dark`. The arrow made that unfixable per call site: it carries
- * its OWN `bg-foreground`, so a caller recolouring the content through
- * `className` left a white diamond behind. Both now read the same tokens every
- * other overlay in this package does (`dropdown-menu`, `select`), so a tooltip
- * is dark-safe wherever it is mounted and no call site restyles it.
- */
 function TooltipContent({
   className,
   sideOffset = 0,

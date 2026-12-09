@@ -11,8 +11,6 @@ import { useGenericErrorHandler } from '@acme/hooks';
 import { useTRPC } from '../trpc/react';
 import { BillingErrorCode, toBillingErrorCode } from '../utils/stripe-errors';
 
-// The redirect toast shown while the browser is being sent to Stripe. Shared by
-// the Checkout and Billing-portal flows so the icon/timing never drift apart.
 const REDIRECT_TOAST_OPTS = {
   autoClose: 1000,
   closeButton: true,
@@ -21,9 +19,6 @@ const REDIRECT_TOAST_OPTS = {
 
 const ERROR_TOAST_OPTS = { autoClose: 4000, closeButton: true } as const;
 
-// Map each typed billing error code to its user-facing toast. Exhaustive over
-// BillingErrorCode via Record, so adding a code is a compile error until it's
-// handled here — the coupling is typed, not string-matched against prose.
 const BILLING_ERROR_TOASTS: Record<BillingErrorCode, string> = {
   [BillingErrorCode.NoDefaultPrice]:
     '❌ Product configuration error: Missing default price',
@@ -43,30 +38,12 @@ const BILLING_ERROR_TOASTS: Record<BillingErrorCode, string> = {
     '❌ Billing is misconfigured: checkout origin unavailable',
 };
 
-// The billing-portal redirect copy. No call site overrides it, so it stays a
-// module constant rather than a caller-tunable knob.
 const BILLING_PORTAL_MESSAGE = 'Redirecting to Stripe dashboard...';
 
-// The redirect labels callers may override. Only the checkout copy is tuned
-// (the admin panel shows "Redirecting to Stripe checkout...").
 export interface BillingRedirectMessages {
   checkout?: string;
 }
 
-/**
- * The Billing redirect module: the single home for the
- * create-session → redirect-URL → navigate flow. It owns both create-session
- * mutations (Checkout session and Billing portal), the loading toast, the typed
- * billing-error → toast mapping (reusing the `BillingErrorCode` seam), and ONE
- * navigation mechanism — so the flow is a single edit instead of three copies.
- *
- * Navigation is via `globalThis.location.href` in a single effect (runtime-
- * agnostic, never next/navigation), replacing the divergent `.assign` copy the
- * admin panel used.
- *
- * Callers compose this and layer their own routing on top; the redirect labels
- * can be overridden where a call site shows different copy.
- */
 export function useBillingRedirect(messages: BillingRedirectMessages = {}) {
   const { checkout: checkoutMessage = 'Redirecting to checkout...' } = messages;
 
@@ -81,9 +58,6 @@ export function useBillingRedirect(messages: BillingRedirectMessages = {}) {
     }
   }, [redirectUrl]);
 
-  // Branch on the TYPED billing error code carried in the tRPC error message
-  // (stripe-errors.ts) — no substring matching, so rewording a server message
-  // can't silently break a UI branch — falling back to the generic handler.
   const handleBillingError = (error: unknown) => {
     if (error instanceof TRPCClientError) {
       const code = toBillingErrorCode(error);

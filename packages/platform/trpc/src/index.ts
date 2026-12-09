@@ -11,29 +11,12 @@ import { getTracer, SpanStatusCode } from '@acme/telemetry/server';
 
 import { env } from './env';
 
-/**
- * The session seam. The *app's* adapter resolves whoever its auth provider says
- * is calling and injects the result here; this package names no provider and
- * depends on no auth SDK. Billing rides the same shape: the app injects an
- * entitlements provider, and this package depends only on the neutral contract.
- */
-
 /** The role union `adminProcedure` gates on. Declared once, here. */
 export type Roles = 'admin' | 'user';
 
 /**
  * The injected principal — `ctx.session.user`. A concrete, exported interface,
  * imported like any other type.
- *
- * It used to be an augmentable global, because the one field beyond `id`/`role`
- * that anyone added was Clerk's nested primary-address object — a shape a
- * platform package could not name without depending on Clerk's SDK. Clerk is
- * gone; Better Auth stores `user.email: string`, and platform can name a string
- * perfectly well. So the mechanism outlived its reason and was costing two
- * hand-synced declarations, two app tsconfigs reaching across the workspace by
- * relative path to load them, and no compiler check that any of it agreed
- * ([ADR 0003](../docs/adr/0003-handler-plumbing-here-resolver-in-the-app.md)
- * amendment).
  *
  * The substrate itself still reads only `id` (identity) and `role` (the
  * `adminProcedure` gate). `email` is here because `@acme/billing` opens a
@@ -63,13 +46,6 @@ export interface InjectedSession {
  *
  * One name for both roles, because they are one object: what the app adapter's
  * resolver returns *is* `ctx`, handed to the fetch handler untouched.
- *
- * Billing used to be a field here. `entitlements: EntitlementsProvider` was
- * required on every context, so constructing one meant importing the billing
- * contract — in `@acme/feedback`, in `@acme/ingest`, in the slim apps, none of
- * which have a tier or a credit to their name. Nothing in the substrate read it
- * any more; the type was the last of the coupling. It is now a field on
- * `@acme/billing` and `@acme/chat`'s own contexts.
  */
 export interface BaseContext {
   headers: Headers;
@@ -102,12 +78,6 @@ export interface BaseContext {
  * That is the whole of what this package has to say about *initialisation*; the
  * middleware stack is the four helpers below, which a feature composes against
  * its own concrete context.
- *
- * `errorFormatter`'s parameter is annotated rather than contextually typed,
- * because it is written here and called there — it reads two of the six fields
- * tRPC passes, so naming those two is enough. The *return* type stays inferred:
- * `.create()` reads the wire error shape off it, and spelling it out is the one
- * way `zodError` could quietly stop reaching clients.
  */
 export const trpcConfig = {
   transformer: superjson,
@@ -132,10 +102,6 @@ export const trpcConfig = {
 /**
  * Wraps a procedure invocation in its OTel span: one span per procedure, named
  * `trpc.<path>`, carrying status, duration and any thrown error.
- *
- * A plain async helper with no tRPC builder types in it, so the one
- * implementation serves every feature's context. The feature wraps it in a
- * one-line `t.middleware`.
  */
 export async function withProcedureSpan<T>(
   meta: { path: string; type: TRPCProcedureType; userId?: string },
@@ -188,18 +154,7 @@ export async function withProcedureSpan<T>(
 
 /**
  * Logs a procedure's wall-clock duration, plus an artificial 100-500ms stall in
- * dev so local UIs actually render their loading states. A plain helper for the
- * same reason as `withProcedureSpan`.
- *
- * The dev check is read from this slice's own validated env rather than
- * threaded in as a parameter. Every feature passed `t._config.isDev`, which
- * made "how do we detect dev" a fact six files knew (five wirings plus the
- * generator template) and reached into tRPC's private `_config` to learn — so
- * retuning it meant editing all six.
- *
- * `=== 'development'` is also the honest test: tRPC's `isDev` defaults to
- * `NODE_ENV !== 'production'`, so the stall used to fire under `test` too — a
- * random 100-500ms added to every procedure call in the backend suites.
+ * dev so local UIs actually render their loading states.
  */
 export async function withTimingLog<T>(path: string, run: () => Promise<T>) {
   const start = Date.now();
@@ -247,8 +202,6 @@ export function requireAdmin(session: InjectedSession) {
   const span = trace.getActiveSpan();
   const { user } = session;
 
-  // Checked through the optional chain rather than via an aliased `role`, so
-  // the admitted path narrows `user` to a non-null principal.
   if (user?.role !== 'admin') {
     span?.addEvent('auth.denied', {
       reason: 'not_admin',

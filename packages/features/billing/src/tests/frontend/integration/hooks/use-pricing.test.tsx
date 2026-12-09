@@ -1,18 +1,3 @@
-/**
- * usePricing — integration/hooks.
- *
- * The hook's contract: derive each plan's CTA state from the viewer's
- * Subscription (via the pure plan-selection tree), and route plan selection —
- * signed-out to sign-in, Basic subscribers to Checkout, paid subscribers to the
- * Billing portal. Drive the real hook through a real QueryClient with the
- * network faked at the HTTP boundary (MSW); the viewer's auth state comes from
- * the real `AuthStatusProvider` via `setAuth`, not a mock.
- * Assert returned card state + observable toast/navigation outcomes,
- * never spy on mutations. `localstripeMode` arrives through the
- * `BillingConfigProvider` seam (never `NODE_ENV`): the default providers thread
- * `false`, so the real checkout/portal branches run; a localstripe test opts in
- * with `makeProviders({ localstripeMode: true })`.
- */
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import {
@@ -101,9 +86,6 @@ describe('usePricing', () => {
   });
 
   it('reads localstripe mode from the config seam and blocks Checkout with an admin-grant toast', async () => {
-    // Config threaded with localstripeMode=true (not NODE_ENV): a signed-in
-    // Basic user selecting a paid plan is told to use the admin page rather than
-    // routed to Checkout, since localstripe has no Checkout API.
     setAuth({ signedIn: true });
     server.use(basicSub());
 
@@ -121,7 +103,6 @@ describe('usePricing', () => {
       if (standard) result.current.selectPlan(standard.plan);
     });
 
-    // Observable outcome: the admin-grant toast, and no redirect to Checkout.
     expect(
       await screen.findByText(/checkout is unavailable in dev/i),
     ).toBeInTheDocument();

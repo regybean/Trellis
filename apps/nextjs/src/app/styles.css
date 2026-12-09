@@ -2,7 +2,6 @@
 @import 'tw-animate-css';
 @import '@acme/tailwind-config/theme';
 
-/* Variable editorial fonts ship with the app for the print/magazine aesthetic. */
 @import '@fontsource-variable/fraunces';
 @import '@fontsource-variable/hanken-grotesk';
 
@@ -15,15 +14,6 @@
 @custom-variant light (&:where(.light, .light *));
 @custom-variant auto (&:where(.auto, .auto *));
 
-/*
- * Divergent editorial token surface. The shared theme ships a light-first
- * Montserrat / blue look; this app overrides the same tokens into a warm
- * "print magazine" identity — paper-cream canvas, oxblood accent, hairline
- * rules, sharp corners, Fraunces (display, via `font-serif`) over Hanken
- * Grotesk (body). Feature components are untouched: they read these tokens and
- * re-skin automatically. Mirrors how tanstack-start diverges to its console
- * look, proving the slice contract holds — same routes, different skin.
- */
 :root {
   --background: oklch(0.9711 0.013 83);
   --foreground: oklch(0.231 0.012 55);

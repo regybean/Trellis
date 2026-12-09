@@ -2,8 +2,6 @@
 @import 'tw-animate-css';
 @import '@acme/tailwind-config/theme';
 
-/* Variable fonts ship with the app for the neo-brutalist zine aesthetic:
- * Bricolage Grotesque (chunky display) over Archivo (characterful grotesk body). */
 @import '@fontsource-variable/bricolage-grotesque';
 @import '@fontsource-variable/archivo';
 
@@ -16,18 +14,6 @@
 @custom-variant light (&:where(.light, .light *));
 @custom-variant auto (&:where(.auto, .auto *));
 
-/*
- * Divergent shell tokens — "Riso Press". Where the Next.js flagship overrides
- * the shared theme into a warm print-magazine look and the tanstack apps go
- * dark developer-console, this slim app takes the same token surface fully
- * neo-brutalist: bone-paper canvas, ink-black text and rules, a single
- * fluorescent riso-pink accent, hard OFFSET shadows (no soft blur), zero
- * radius, and Bricolage Grotesque (display, via `font-serif`) over Archivo
- * (body). Feature components are untouched — they read these tokens and the
- * hard-shadow / square-corner primitives re-skin automatically. Mirrors how
- * the other apps diverge, proving the slice contract holds: same routes,
- * radically different skin.
- */
 :root {
   --background: oklch(0.97 0.012 95);
   --foreground: oklch(0.19 0.015 330);
@@ -72,8 +58,6 @@
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 
-  /* Hard offset shadows — the brutalist signature. Cards/popovers/menus that
-   * consume the shared shadow scale get a solid ink drop with no blur. */
   --shadow-color: oklch(0.19 0.015 330);
   --shadow-2xs: 1px 1px 0 0 var(--shadow-color);
   --shadow-xs: 2px 2px 0 0 var(--shadow-color);
@@ -123,8 +107,6 @@
   --shadow-color: oklch(0.6 0.02 330);
 }
 
-/* Riso-print texture utilities — used by the app-owned chrome/home to lay a
- * faint ink dot-grid over paper. Feature routes stay flat. */
 @utility riso-grid {
   background-image: radial-gradient(var(--border) 0.6px, transparent 0.6px);
   background-size: 14px 14px;

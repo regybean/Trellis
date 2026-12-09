@@ -1,12 +1,3 @@
-/**
- * The same-site rule for `?redirect=`.
- *
- * One of the apps shipped its sign-in page without this check, so
- * `?redirect=https://evil.example` navigated the visitor off-site the moment
- * they authenticated. The rule now lives here, shared by both apps — and a rule
- * that is one `startsWith` away from an open redirect is worth pinning case by
- * case.
- */
 import { describe, expect, it } from 'vitest';
 
 import { authSearchSchema, toSameSitePath } from '../../../index';
@@ -47,8 +38,6 @@ describe('toSameSitePath', () => {
 
 describe('authSearchSchema', () => {
   it('drops an off-site redirect rather than failing the parse', () => {
-    // A transform, not a validation: a malformed `redirect` must not 400 the
-    // sign-in form and leave the visitor with no way in.
     expect(authSearchSchema.parse({ redirect: '//evil.example' })).toEqual({
       redirect: undefined,
     });

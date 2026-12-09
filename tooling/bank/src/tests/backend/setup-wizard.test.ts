@@ -1,28 +1,3 @@
-/**
- * Verifies `tooling/bank/src/setup-wizard.mjs` — the command that authors a
- * consumer's `bank.manifest.json` from a selection.
- *
- * Two seams. The command run non-interactively, asserted on the manifest it
- * produced: that file is the contract — it is what a human reads and the only
- * thing `bank:sync` consumes — so nothing here asserts on how the selection was
- * collected. And the offer and the closure preview, which are what the picker
- * and `--list` render and the only place either could be wrong about what the
- * bank holds.
- *
- * The picker itself is a shell over both and is deliberately untested: arrow
- * keys and raw mode need a pty, and what a test could reach through one is
- * whether node redraws a menu. What it must not do — write anything before the
- * review, or open at all with no terminal to open on — is asserted here.
- *
- * The strongest assertion available is that the manifest drives a real sync, so
- * the first case does exactly that: wizard, then `bank-sync.mjs`, in the same
- * sandbox. Sandbox and script-vendoring live in `./bank-sandbox`, shared with
- * the two bank suites.
- *
- * No container either: this package's vitest config has no global setup, and
- * nothing here needs one. Git and a temp dir are the whole fixture.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Run } from './bank-sandbox';
@@ -51,7 +26,6 @@ interface Selection {
   extra?: string[];
 }
 
-/** The argument form a scripted setup uses. */
 function args({
   upstream,
   ref = 'main',
@@ -74,7 +48,6 @@ function wizard(consumer: string, selection: Selection): Run {
   return runScript(consumer, WIZARD, args(selection));
 }
 
-/** Runs the wizard expecting success, returning the manifest it wrote. */
 function author(consumer: string, selection: Selection) {
   const run = wizard(consumer, selection);
   if (run.status !== 0)
@@ -85,7 +58,6 @@ function author(consumer: string, selection: Selection) {
   >;
 }
 
-/** Runs the wizard expecting a refusal, returning its exit code and stderr. */
 function refusal(consumer: string, selection: Selection) {
   const run = wizard(consumer, selection);
   if (run.status === 0)
@@ -93,25 +65,18 @@ function refusal(consumer: string, selection: Selection) {
   return run;
 }
 
-/** A consumer that has never synced, which is where the wizard runs. */
 const fresh = () => setup({ manifest: false });
 
-/** What `bankOffer` derives — what the menu and `--list` both render. */
 interface Offer {
   layers: { layer: string; packages: { name: string; path: string }[] }[];
   bundles: { name: string; description: string; alwaysIncluded: boolean }[];
 }
 
-/** What `closurePreview` derives — what the menu redraws under the rows. */
 interface Preview {
   pulled: { name: string; path: string; layer: string; reasons: string[] }[];
   infra: boolean;
 }
 
-/**
- * `--list` output as its headings, each mapped to the names listed under it —
- * the grouping is the point, so it is read back rather than string-matched.
- */
 function grouped(stdout: string) {
   const sections = new Map<string, string[]>();
   let heading = '';
@@ -147,9 +112,6 @@ describe('setup:wizard authors a manifest', () => {
       contributable: [],
     });
 
-    // The property that actually matters: the file it wrote is a manifest the
-    // sync can resolve. `@acme/db` pulls its closure and, declaring acme.infra,
-    // the infra bundle with it.
     sync(consumer);
     expect(treePaths(consumer, 'vendor/bank')).toEqual([
       'deploy/compose.yaml',
@@ -173,9 +135,6 @@ describe('setup:wizard authors a manifest', () => {
       packages: ['@acme/db'],
     });
 
-    // @acme/db's closure is three packages, but expanding it here would
-    // snapshot it at authoring time — the manifest names a selection, not
-    // paths.
     expect(manifest.packages).toEqual(['@acme/db']);
   });
 
@@ -188,9 +147,6 @@ describe('setup:wizard authors a manifest', () => {
       bundles: ['root', 'docs'],
     });
 
-    // `root` cannot be opted out of, so recording it would imply it was a
-    // choice. Back-flow stays a decision a human makes, so `contributable`
-    // is never seeded.
     expect(manifest.bundles).toEqual(['docs']);
     expect(manifest.omit).toEqual([]);
     expect(manifest.contributable).toEqual([]);
@@ -204,8 +160,6 @@ describe('setup:wizard authors a manifest', () => {
     expect(manifest.packages).toEqual([]);
     expect(manifest.bundles).toEqual([]);
     sync(consumer);
-    // The always-included `root` bundle alone — a repo taking the workspace
-    // and no slice at all still syncs.
     expect(treePaths(consumer, 'vendor/bank')).toEqual([
       'pnpm-workspace.yaml',
       'turbo.json',
@@ -245,7 +199,6 @@ describe('setup:wizard refuses before it writes', () => {
   });
 
   it('refuses to overwrite a manifest that is already there', () => {
-    // The default sandbox consumer already has one, pinning two packages.
     const { bank, consumer } = setup();
     const before = read(consumer, 'bank.manifest.json');
 
@@ -280,9 +233,6 @@ describe('setup:wizard refuses before it writes', () => {
       extra: ['--force'],
     });
 
-    // A selection passed as arguments says nothing about either field, and both
-    // are maintained by hand — an allowlist reviewed path by path especially.
-    // Resetting them would be a silent loss on a re-run.
     expect(manifest.packages).toEqual(['@acme/logger']);
     expect(manifest.omit).toEqual(['packages/logger']);
     expect(manifest.contributable).toEqual(['packages/db']);
@@ -307,9 +257,6 @@ describe('the offer at a ref', () => {
 
     const offer = derive<Offer>(sandbox, 'main', 'offer');
 
-    // Layer order is the order `pnpm-workspace.yaml` declares its globs, and
-    // `apps/*` is absent entirely: the bank's `exclude` takes it out, so a menu
-    // built from this can never offer a package the sync would refuse.
     expect(
       offer.layers.map(({ layer, packages }) => [
         layer,
@@ -330,9 +277,6 @@ describe('the offer at a ref', () => {
       name: '@acme/db',
       path: 'packages/db',
     });
-    // `alwaysIncluded` is read here rather than through a second entry point
-    // beside it — it is what tells whatever authors a manifest that naming
-    // `root` records a choice nobody made.
     expect(offer.bundles).toEqual([
       {
         name: 'root',
@@ -382,8 +326,6 @@ describe('the closure preview', () => {
       "closurePreview(offer, ['@acme/db'])",
     );
 
-    // Selecting one package visibly brings its closure: `@acme/logger`
-    // directly, and the eslint config behind that.
     expect(preview.pulled).toEqual([
       {
         name: '@acme/eslint-config',
@@ -409,9 +351,6 @@ describe('the closure preview', () => {
       "closurePreview(offer, ['@acme/db', '@acme/logger'])",
     );
 
-    // A package chosen outright is not "pulled in", and the one behind both
-    // names both — a single visited-set walk would credit whichever got there
-    // first and quietly drop the other.
     expect(preview.pulled).toEqual([
       expect.objectContaining({
         name: '@acme/eslint-config',
@@ -423,7 +362,6 @@ describe('the closure preview', () => {
   it('reports the infra bundle as selected when the closure declares it', () => {
     const sandbox = fresh();
 
-    // `@acme/db` declares `acme.infra`; `@acme/logger`'s closure does not.
     expect(
       derive<Preview>(sandbox, 'main', "closurePreview(offer, ['@acme/db'])")
         .infra,
@@ -481,8 +419,6 @@ describe('setup:wizard with no arguments', () => {
   it('refuses without a terminal to open the picker on, naming the flag form', () => {
     const { consumer } = fresh();
 
-    // Spawned with pipes, which is CI and every scripted run: there is nothing
-    // to drive a menu with, and half a menu in a pipe helps nobody.
     const run = runScript(consumer, WIZARD, []);
 
     expect(run.status).not.toBe(0);

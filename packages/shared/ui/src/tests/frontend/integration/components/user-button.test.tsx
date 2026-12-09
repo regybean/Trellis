@@ -6,16 +6,11 @@ import { describe, expect, it } from 'vitest';
 
 import { DropdownMenuItem, UserButton } from '../../../../index';
 
-// The injected sign-out handler is observed through what it renders — the
-// harness swaps the button for a signed-out marker — so the assertion stays on
-// the DOM rather than a mock call count.
-
 const ada = {
   name: 'Ada Lovelace',
   email: 'ada@example.com',
 };
 
-/** The trigger's accessible name comes from its own content. */
 const trigger = { name: /Ada Lovelace/ };
 
 function Harness({ menuItems }: { menuItems?: ReactNode }) {
@@ -50,9 +45,6 @@ describe('UserButton', () => {
     expect(await screen.findByText('AL')).toBeInTheDocument();
   });
 
-  // The apps put their subscription, billing and admin entries here, and this
-  // pass-through went untested long enough for one app's whole menu to be
-  // deleted by an unrelated shell rewrite without a single failure.
   it('renders app-supplied menu items above sign out', async () => {
     const user = userEvent.setup();
     render(

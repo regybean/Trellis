@@ -22,22 +22,11 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 
-/** The roles the admin surface can assign. Mirrors `@acme/trpc`'s `Roles`. */
 export type UserManagementRole = 'user' | 'admin';
 
 /**
  * A user as the admin widgets render it — Better Auth's own user row, minus the
  * columns these widgets don't show.
- *
- * Declared here, rather than imported from `@acme/auth`, so `@acme/ui` (shared)
- * takes no dependency on the auth seam and the slim apps' graph stays free of
- * it. The edge runs the other way: `@acme/auth` names this type to describe
- * what its adapter returns.
- *
- * Every field is one Better Auth actually stores. This once carried a
- * multi-address email shape and a `lastSignInAt`, neither of which had a source
- * behind it: Better Auth keeps exactly one email per user (it is the row's
- * unique key) and records no last-sign-in. Both are gone rather than faked.
  *
  * `role` is optional because it is a nullable free-text column that Better Auth
  * omits from `getSession`'s static type; an absent value reads as the default,
@@ -57,16 +46,6 @@ export interface UserManagementUser {
 interface UserDetailedManagementProps {
   user: UserManagementUser;
   /**
-   * Assign a role. One callback covers promotion and demotion because Better
-   * Auth has no "no role" state to return to — `role` is a column defaulting to
-   * `user`, not a nullable metadata bag — so demoting *is* assigning `user`. The
-   * old `removeRole` prop was a second name for this call.
-   *
-   * A plain typed callback, not the `(FormData) => Promise<void>` server-action
-   * signature this used to take: that shape is Next.js's, and it forced the
-   * TanStack Start app to manufacture a `FormData` to satisfy a
-   * framework-neutral package. Each app binds this to whatever it uses.
-   *
    * The return type admits a promise because an app may need to await its own
    * follow-up work (TanStack Start invalidates the router after the mutation);
    * this widget neither awaits nor renders anything from it.
@@ -75,12 +54,6 @@ interface UserDetailedManagementProps {
     userId: string;
     role: UserManagementRole;
   }) => void | Promise<void>;
-  /**
-   * App-supplied billing panels (e.g. `@acme/billing`'s `RateLimitManagement` /
-   * `TierManagement`). Injected via prop so `@acme/ui` stays free of the
-   * billing feature dependency — the exact coupling that once had these folded
-   * back into the apps. Slim apps can omit it.
-   */
   billingPanels?: ReactNode;
 }
 
@@ -94,11 +67,6 @@ const getRoleIcon = (role: UserManagementRole) =>
     <UserIcon className="text-foreground h-3 w-3" />
   );
 
-/**
- * Initials for the avatar fallback. Prefers the display name Better Auth
- * requires on every user row, and falls back to the email local part for a row
- * whose name is blank.
- */
 export const getUserInitials = (user: UserManagementUser): string => {
   const source = user.name.trim() || (user.email.split('@')[0] ?? '');
   return source.slice(0, 2).toUpperCase();
@@ -113,7 +81,6 @@ export function UserDetailedManagement({
 
   return (
     <div className="space-y-6">
-      {/* User Header */}
       <Card className="border-border shadow-xs">
         <CardHeader>
           <CardTitle className="text-foreground flex items-center">
@@ -158,9 +125,7 @@ export function UserDetailedManagement({
         </CardContent>
       </Card>
 
-      {/* Management Actions */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Role Management */}
         <Card className="border-border shadow-xs">
           <CardHeader>
             <CardTitle className="text-foreground flex items-center">

@@ -1,22 +1,10 @@
-/**
- * Ambient tRPC telemetry helpers.
- *
- * There is no telemetry object threaded through the tRPC context (see
- * ../docs/adr/0001-ambient-telemetry-no-context-object.md). The telemetry
- * middleware in `@acme/trpc` creates and *activates* the per-procedure span;
- * everything else reads that span ambiently from the active OTel context.
- *
- * - `setSpanAttributes(attrs)` tags the currently active span (noop if none).
- * - `withSpan(name, fn, opts?)` runs `fn` inside a child of the active span,
- *   recording errors/timing and activating the child so nested calls target it.
- */
+// See ../docs/adr/0001-ambient-telemetry-no-context-object.md
 
 import type { Span, SpanOptions, Tracer } from '@opentelemetry/api';
 import { context, SpanStatusCode, trace } from '@opentelemetry/api';
 
 const TRACER_NAME = 'trpc';
 
-/** Attribute record type for telemetry */
 type TelemetryAttributes = Record<string, string | number | boolean>;
 
 /** Options for creating a child span */

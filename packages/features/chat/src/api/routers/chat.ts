@@ -52,31 +52,6 @@ import {
 import { dataSourcesRouter } from './data-sources';
 import { assertFolderOwned, foldersRouter } from './folders';
 
-// CREDITS_PER_TURN has one origin in env — the credit gate + consume read it
-// here; the Turn lifecycle's refund reads the same config value.
-
-/**
- * Narrow a Turn's Source Selection to the Sources this caller actually owns,
- * and say so in the log when anything fell out.
- *
- * The narrowing itself is rag's — `ownedDataSources` owns both the query and
- * the drop-don't-throw policy, and `resolveRetrievalScope` narrows through the
- * same read when the Turn actually runs, so send-time and use-time cannot
- * disagree about what "yours" means. What is chat's here is only the
- * OBSERVABILITY: an id silently vanishing between the picker and the answer is
- * the kind of thing a user reports as "it ignored my documents", so it gets a
- * line.
- *
- * It returns each Source's NAME beside its id, because that clump is what the
- * worker writes into the per-Message receipt. Names are resolved here, server
- * side, from the row the ownership read already fetched — never taken from the
- * client, which would make a truth-obligation surface repeat whatever the
- * sender claimed.
- *
- * This pass is what makes the receipt and the job payload state what actually
- * applied; it is not what the worker trusts, since `streamScopedTurn` narrows
- * again at use.
- */
 async function validateSourceSelection(userId: string, selected: string[]) {
   const validated = await ownedDataSources({
     ownerId: userId,
@@ -94,16 +69,7 @@ async function validateSourceSelection(userId: string, selected: string[]) {
 }
 
 export const chatRouter = createTRPCRouter({
-  // Pure, stateless reader of the durable token Stream — no LLM call, no
-  // Message persistence, no lock operations (the Generation worker owns all of
-  // those; see chat-local
-  // [ADR 0002](../../../docs/adr/0002-mastra-memory-owns-conversation-persistence.md)).
-  // It tails `chatStreamKey(conversationId)` from `lastEventId` (or the head)
-  // and re-emits each Redis entry via tRPC v11 `tracked(entryId, event)`, so
-  // the entry id becomes the SSE `Last-Event-ID` and a reconnecting client
-  // resumes exactly where it left off. Ownership is asserted by the builder; an
-  // absent thread (no Turn ever started) drains to an empty stream and closes.
-  // Closes on a terminal (done/cancelled/error).
+  // See ../../../docs/adr/0002-mastra-memory-owns-conversation-persistence.md
   stream: ownedConversationByIdProcedure
     .input(StreamReaderRequest)
     .subscription(async function* ({ ctx, input, signal }) {
@@ -113,12 +79,6 @@ export const chatRouter = createTRPCRouter({
         'chat.stream: reader attached',
       );
 
-      // The transport is the shared durable-stream primitive; chat supplies only
-      // its own policy. `keepGoing` is the in-flight-Turn lock probe — the reader
-      // no longer reaches into the Turn control plane itself; the router (which
-      // owns that plane) injects it. `transform` is the delta-coalesce. A fixed
-      // poll cadence (min == max) holds while a Turn streams. The loop breaks on a
-      // terminal, closing the tail (its `.return()` tears the poll loop down).
       for await (const { id, event } of chatStream(conversationId).tail(
         lastEventId ?? HEAD_CURSOR,
         {
@@ -135,33 +95,13 @@ export const chatRouter = createTRPCRouter({
       }
     }),
 
-  // ==========================================================================
-  // DURABLE-STREAM CONTROL PLANE: send / stop / reconcileTurn
-  //
-  // Generation is decoupled from the client connection: `send` initiates a Turn
-  // (persist + enqueue) and returns immediately; the worker produces tokens to a
-  // Redis Stream; `chat.stream` (a pure reader) tails it. `stop` and
-  // `reconcileTurn` are the control plane over that out-of-band Turn.
-  // ==========================================================================
-
-  // Initiate a Turn. Ownership is asserted by the builder before any mutating
-  // step; the begin-step ordering and the failure-path lock unwind live in the
-  // Turn lifecycle's `beginTurn` (the lock is taken FIRST, so a duplicate tab
-  // returns `alreadyInflight` without persisting a Message, enqueuing a job, or
-  // spending a credit). The credit gate + consume stays inline here (@acme/chat
-  // [ADR 0006](../../../docs/adr/0006-credits-metered-in-the-turn-control-plane.md)):
-  // a rejected send consumes nothing, and `beginTurn` runs this closure after
-  // the lock is won and the user Message is persisted, before enqueue — so the
-  // race can never double-charge.
+  // See ../../../docs/adr/0006-credits-metered-in-the-turn-control-plane.md
   send: ownedConversationByIdProcedure
     .input(SendChatRequest)
     .mutation(async ({ ctx, input }) => {
       const { id: userId } = ctx.session.user;
       const { conversationId, turnId, query } = input;
 
-      // `send` is the one chat procedure that spends credits, so it is the one
-      // that resolves entitlements — once, here, rather than on every tRPC call
-      // in the app. Every read below is off this snapshot.
       const { tier, credits } = await ctx.entitlements.resolve(userId);
 
       const dataSources = await validateSourceSelection(
@@ -200,9 +140,6 @@ export const chatRouter = createTRPCRouter({
         logger.info({ userId, conversationId, turnId }, 'chat.send: accepted');
         return { status: 'accepted' as const, turnId };
       } catch (error) {
-        // `beginTurn` has already released the lock on any failure branch; here
-        // we only map the error. A credit-exhaustion `TOO_MANY_REQUESTS` (or any
-        // other TRPCError) surfaces as-is; anything else is a start failure.
         if (error instanceof TRPCError) throw error;
         logger.error(
           { error, userId, conversationId, turnId },
@@ -216,10 +153,6 @@ export const chatRouter = createTRPCRouter({
       }
     }),
 
-  // Cancel the in-flight Turn. Reads the current `turnId` from the lock value and
-  // publishes the abort signal; the worker observes it, persists any non-empty
-  // partial, and emits the `cancelled` terminal. Returns immediately — the reader
-  // surfaces the terminal to the client.
   stop: ownedConversationByIdProcedure
     .input(StopChatRequest)
     .mutation(async ({ ctx, input }) => {
@@ -236,19 +169,11 @@ export const chatRouter = createTRPCRouter({
       return { status: 'stopped' as const, turnId };
     }),
 
-  // Idempotent orphan cleanup. Called by the client when the reader finds a
-  // stream with no live worker (lock absent, no terminal received). Refunds the
-  // Turn's credit (guarded, so the worker error path and this can't double
-  // refund) and tears down the Turn's Redis state. Returns whether this call
-  // performed the refund so the client can toast "generation failed, refunded".
   reconcileTurn: ownedConversationByIdProcedure
     .input(ReconcileTurnRequest)
     .mutation(async ({ ctx, input }) => {
       const { conversationId, turnId } = input;
       const userId = ctx.session.user.id;
-      // The credit goes back at the caller's current tier — resolved here
-      // because this procedure is one of the two that touch the ledger, not
-      // because every request needs it.
       const { tier } = await ctx.entitlements.resolve(userId);
       const { refunded } = await reconcileTurn(
         (uid: string, creditTier: SubscriptionTier, amount: number) =>
@@ -264,12 +189,6 @@ export const chatRouter = createTRPCRouter({
       return { refunded };
     }),
 
-  // Mount-time resume probe. Returns the `turnId` currently in flight for the
-  // Conversation (the In-flight lock value), or null when idle. A client that
-  // reloads mid-generation reads this to decide whether to reopen the pure
-  // reader and resume; the returned `turnId` is what it arms for reconcile if
-  // the Turn turns out to be orphaned. Pure read (no side effects), gated by the
-  // durable-stream ownership builder like the rest of the control plane.
   inflightTurn: ownedConversationByIdProcedure
     .input(InflightTurnRequest)
     .query(async ({ input }) => {
@@ -307,20 +226,12 @@ export const chatRouter = createTRPCRouter({
       }
     }),
 
-  // Output is the UI Message shape (`uiMessageSchema`), not the bare persisted
-  // row: the client streams the optimistic user Message and the assistant's
-  // deltas into THIS query's cache (single source of truth — see use-chat), so
-  // an entry may transiently carry `loading`/`error` and lack an `id`. The
-  // server only ever returns settled rows (those optional fields absent), but
-  // typing the query as `Message[]` is what lets `setQueryData` write in-flight
-  // entries without a cast.
   get: ownedConversationProcedure
     .input(z.object({ sessionId: z.uuid() }))
     .output(z.array(uiMessageSchema))
     .query(async ({ ctx, input }) => {
       const { id: userId } = ctx.session.user;
 
-      // New session: thread doesn't exist yet, no messages to return.
       if (!ctx.conversation) return [];
 
       try {
@@ -375,8 +286,6 @@ export const chatRouter = createTRPCRouter({
       }
     }),
 
-  // The caller's Conversations for the history sidebar — a flat list ordered
-  // `updatedAt DESC`. The client groups it into Folders and Date Buckets.
   list: protectedProcedure.query(async ({ ctx }) => {
     const { id: userId } = ctx.session.user;
 
@@ -396,18 +305,11 @@ export const chatRouter = createTRPCRouter({
     }
   }),
 
-  // Move a Conversation into a Folder, or out of one with `folderId: null`. The
-  // assignment is a single scalar on the thread metadata (exclusivity by
-  // construction). Ownership of the Conversation is enforced by the builder; the
-  // Folder, when given, must also belong to the caller.
   setFolder: existingConversationProcedure
     .input(SetFolderRequest)
     .mutation(async ({ ctx, input }) => {
       const { id: userId } = ctx.session.user;
 
-      // The target Folder, when given, must belong to the caller. Ownership is
-      // asserted through the folders module so `chat_folder` is only ever
-      // queried there — no naked Drizzle query in this router body.
       if (input.folderId) {
         await assertFolderOwned(input.folderId, userId);
       }
@@ -428,11 +330,8 @@ export const chatRouter = createTRPCRouter({
       }
     }),
 
-  // Folder CRUD (definitions only — the assignment is `setFolder` above).
   folders: foldersRouter,
 
-  // Data Source list + inline create for the composer panel, and the
-  // per-Message receipts the transcript discloses.
   dataSources: dataSourcesRouter,
 
   adminGet: adminProcedure

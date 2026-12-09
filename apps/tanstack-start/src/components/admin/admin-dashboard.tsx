@@ -19,23 +19,6 @@ interface AdminDashboardProps {
   onClear: () => void;
 }
 
-/**
- * App-owned admin shell — the framework-specific replacement for the Next.js
- * `AdminDashboard` RSC. It reuses the neutral presentational pieces
- * (`UserManagement`, `StripeTesting`) unchanged and binds the role mutation to
- * a TanStack Start server function.
- *
- * This page is about **other people**: user search, role promotion, billing.
- * Documents left for `/documents` when they stopped being one admin-curated
- * corpus and became a user's own content — so there is deliberately no
- * cross-user document view here at all, additive later if moderation needs one.
- *
- * The adapter that used to sit here is gone: `UserManagement` took
- * `(FormData) => Promise<void>`, a Next.js server-action signature, so this
- * component had to read fields back out of a `FormData` the widget had built for
- * no one. It now takes a typed callback (#225), and the only per-app work left
- * is invalidating the router so the loader re-reads the list.
- */
 export function AdminDashboard({
   users,
   currentSearch,

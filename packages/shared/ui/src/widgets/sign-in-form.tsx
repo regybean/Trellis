@@ -27,17 +27,8 @@ export function SignInForm({
   signUpHref = '/sign-up',
   className,
 }: SignInFormProps) {
-  // The rejected attempt, which only this component ever sees: it is set from
-  // the caller's own resolution and cleared when a fresh attempt starts, so a
-  // previous rejection cannot outlive it.
   const [error, setError] = useState<string | null>(null);
 
-  // TanStack Form takes the zod schema directly as a Standard Schema validator
-  // — no resolver package, and the messages stay zod's. `noValidate` hands
-  // validation to it rather than the browser, so those messages are the ones
-  // that render and they are assertable in the DOM. Awaiting the caller inside
-  // `onSubmit` is also what makes `isSubmitting` cover the provider call, so
-  // "in flight" needs no second piece of state.
   const form = useForm({
     defaultValues: { email: '', password: '' },
     validators: { onSubmit: signInSchema },

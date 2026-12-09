@@ -1,12 +1,3 @@
-/**
- * The two things the engine reads off disk: where the monorepo root is, and
- * which app can serve the schema push.
- *
- * Driven against throwaway directory trees in a temp dir — real `node:fs`, no
- * mock of it, and no container. Both functions used to be reachable only
- * through a module-level constant and a spawn, which is why neither branch of
- * either rule had ever been exercised.
- */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,7 +7,6 @@ import { findPushApp, findRepoRoot } from '../../../../containers';
 
 const trees: string[] = [];
 
-/** A throwaway directory tree, holding the files given as repo-relative paths. */
 function tree(...files: string[]): string {
   const root = mkdtempSync(join(tmpdir(), 'test-utils-layout-'));
   trees.push(root);

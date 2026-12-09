@@ -6,12 +6,6 @@ import { describe, expect, it } from 'vitest';
 import type { SignUpCredentials } from '../../../../index';
 import { SignUpForm } from '../../../../index';
 
-// Same contract as `SignInForm` plus the confirmation field, which is
-// form-only: the harness renders the raw payload the caller received, so the
-// absence of `confirmPassword` is asserted rather than assumed.
-
-// A fixture, not a secret — held in a const so sonarjs's hard-coded-password
-// detector doesn't fire on the expected payload below.
 const validCredential = 'correct-horse';
 
 function Harness({
@@ -39,11 +33,6 @@ function Harness({
   );
 }
 
-/**
- * A submit the test drives by hand: it stays in flight until `settlePending`
- * releases it, which is what makes both the in-flight and the returned-to-rest
- * assertions deterministic without a timer.
- */
 const pendingSubmits: ((message: string | null) => void)[] = [];
 const neverSettles = () =>
   new Promise<string | null>((resolve) => {
@@ -171,7 +160,6 @@ describe('SignUpForm', () => {
     expect(submit).toBeDisabled();
     expect(submit).toHaveAttribute('aria-busy', 'true');
 
-    // And it comes back: a settled attempt must not leave the control stuck.
     settlePending(null);
     expect(
       await screen.findByRole('button', { name: 'Create account' }),

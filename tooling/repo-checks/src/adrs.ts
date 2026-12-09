@@ -1,41 +1,3 @@
-/**
- * ADR hygiene.
- *
- * ADRs live with what they govern: repo-wide decisions in `docs/adr/`, a
- * package's own in its `docs/adr/`, numbered **per directory** from `0001`
- * ([placement rule](../../../docs/agents/domain.md#where-an-adr-lives)). That
- * layout only holds if four things are mechanical, because each of them has
- * already drifted once:
- *
- *   1. **No duplicate number inside a directory.** Three root numbers collided
- *      when one global counter had more than one author. Per-directory
- *      sequences make the collision impossible to repeat — but only if
- *      something counts.
- *   2. **No dead ADR link.** Moving an ADR is the routine operation now, so the
- *      thing that makes a move safe to attempt is knowing every citation still
- *      resolves. Checked everywhere: ADRs, `GLOSSARY.md`, `GLOSSARY-MAP.md`,
- *      docs, and source comments.
- *   3. **A status the vocabulary allows** — `accepted` or `amended by <path>`,
- *      and the amending path resolves. `superseded by` is rejected on purpose:
- *      a superseded ADR is deleted, so it can never be a resting state.
- *   4. **A `GLOSSARY-MAP.md` row for every package owning ADRs.** Otherwise a
- *      package's reasoning exists but nothing points at it.
- *
- * A **gap** in a sequence only warns. It is the honest trace of a deletion, and
- * hard-failing would force a renumber every time — which re-breaks the links
- * rule 2 exists to protect.
- *
- * Root and package sequences are independent: the same number in `docs/adr/`
- * and in a package is normal and is never flagged.
- *
- * Whether an ADR is *genuinely* package-scoped is judgement. Part of it is now
- * mechanical, in `portable.ts`: a citation carries a path, and it resolves
- * inside the package that wrote it.
- *
- * Every rule below is a function of the text or the filenames it reads. The
- * checker used to shell out to git at module load, which put even the pure
- * numbering rules out of reach of a test.
- */
 import { posix } from 'node:path';
 
 import type { Violations } from '@acme/workspace-graph';
@@ -45,25 +7,13 @@ import type { RepoIo } from './io';
 
 const ADR_SEGMENT = 'docs/adr/';
 
-/** Where the placement and status rules are written down. */
 export const ADRS_HELP =
   'The placement and status rules are in docs/agents/domain.md.';
 
-/** The root map that has to point at a package's ADR directory. */
 export const GLOSSARY_MAP = 'GLOSSARY-MAP.md';
 
-/** `0001-slug.md` — the only shape a number can be read off. */
 const ADR_FILENAME = /^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 
-/**
- * Files whose text can carry an ADR citation. Binaries and lockfiles cannot.
- *
- * An extension missing from this set is a silent exemption, so the set is the
- * census of every text extension the repo tracks rather than the ones that
- * came to mind. `patch` is the one that proves the point: a patch body is a
- * comment a package manager injects into a dependency, so it is distributed
- * content twice over, and it sat unscanned while carrying a bare citation.
- */
 const TEXT_EXTENSIONS = new Set([
   'bash',
   'cjs',
@@ -90,13 +40,9 @@ const TEXT_EXTENSIONS = new Set([
   'zsh',
 ]);
 
-/** An ADR directory, and what it owns. */
 export interface AdrDirectory {
-  /** Repo-relative path of the directory itself, `docs/adr` included. */
   readonly dir: string;
-  /** The package (or app) it belongs to — empty for the repo root. */
   readonly owner: string;
-  /** The filenames in it, sorted. */
   readonly files: readonly string[];
 }
 
@@ -105,19 +51,12 @@ export interface RuleResult {
   readonly warnings: readonly string[];
 }
 
-/**
- * Every `docs/adr/` directory in a list of repo-relative paths, sorted by path.
- *
- * A pure reading of the file list, so the numbering rules below are reachable
- * from ADR filenames alone — no git, no disk.
- */
 export function adrDirectories(files: readonly string[]): AdrDirectory[] {
   const dirs = new Map<string, { owner: string; files: string[] }>();
 
   for (const file of files) {
     const at = file.indexOf(ADR_SEGMENT);
     if (at === -1) continue;
-    // `docs/adr/` must be a path prefix, not a substring of a longer segment.
     if (at !== 0 && file[at - 1] !== '/') continue;
     const dir = file.slice(0, at + ADR_SEGMENT.length - 1);
     const entry = dirs.get(dir) ?? {
@@ -137,7 +76,6 @@ export function adrDirectories(files: readonly string[]): AdrDirectory[] {
     }));
 }
 
-/** Rule 1: numbering is per directory — no duplicates, gaps only warn. */
 export function validateNumbering(
   dir: string,
   files: readonly string[],
@@ -187,16 +125,8 @@ export function validateNumbering(
   return { errors, warnings };
 }
 
-// The value is trimmed at the call site rather than matched with a `\s*$`
-// tail, which the `\s*` before the capture can also claim — polynomial
-// backtracking on a line that turns out not to match.
 const STATUS_LINE = /^\*\*Status:\*\*\s*(.+)$/;
 
-/**
- * The machine-readable half of a status, with any human note stripped: an
- * em-dash clause or a parenthetical may follow the value, and both are free
- * prose.
- */
 export function statusValue(raw: string): string {
   const [beforeNote = ''] = raw.split(' — ');
   const [value = ''] = beforeNote.split(' (');
@@ -206,19 +136,12 @@ export function statusValue(raw: string): string {
     .toLowerCase();
 }
 
-/**
- * Rule 3: the status vocabulary.
- *
- * @param resolves Whether a path named as the amending ADR resolves from the
- * ADR's own directory. Injected, so the vocabulary is assertable without disk.
- */
 export function validateStatus(
   path: string,
   text: string,
   resolves: (amendingPath: string) => boolean,
 ): string[] {
   const lines = text.split('\n');
-  // The status is the first non-empty line under the H1 title.
   const first = lines.findIndex(
     (line, index) => index > 0 && line.trim() !== '',
   );
@@ -264,51 +187,25 @@ export function validateStatus(
   return [];
 }
 
-/** A markdown link target: `](./some/path.md#anchor)`. */
 const MARKDOWN_LINK = /\]\(\s*([^)\s]+)/g;
 
-/**
- * A bare ADR path in prose or a source comment, outside any markdown link.
- *
- * The filename's dots are their own segments rather than members of the class
- * before `\.md`, where a `.` could be claimed by either and made the match
- * polynomial on a long run of `-`. The leading guard is the same concern one
- * level up: without it a match may start inside a path segment, so every
- * offset in a long run of `-` is its own start position and a scan of text
- * that never matches costs O(n²). It also says what was always meant —
- * `docs/adr/` names an ADR directory only at a segment boundary.
- */
 const BARE_ADR_PATH =
   /(?<![\w.@/-])(?:\.{1,2}\/)*(?:[\w.@-]+\/)*docs\/adr\/\d{4}-[\w-]+(?:\.[\w-]+)*\.md/g;
 
-/** Does this link target name an ADR file, or an ADR directory? */
 const isAdrTarget = (target: string) =>
   /(^|\/)adr\/$/.test(target) || /(^|\/)\d{4}-[\w.-]*\.md$/.test(target);
 
-/** Whether a file's text can carry a citation at all. */
 export function carriesCitations(file: string): boolean {
   const extension = file.split('.').pop()?.toLowerCase() ?? '';
   return TEXT_EXTENSIONS.has(extension);
 }
 
-/** One ADR reference in a text: what it names, where it sits, and how it is written. */
 export interface AdrCitation {
-  /** The target, exactly as written — relative, root-relative or a directory. */
   readonly path: string;
-  /** Where in the text it starts, so a caller can report a line. */
   readonly index: number;
-  /** Written bare in prose or a comment, rather than as a markdown link target. */
   readonly bare: boolean;
 }
 
-/**
- * Every ADR reference a text carries, links first and bare paths after.
- *
- * The two spellings resolve differently — a markdown link renders relative to
- * its own file and nothing else, while prose cites both ways round — so the
- * distinction is carried rather than flattened, and `portable.ts` reads the
- * same references this file's link rule does.
- */
 export function adrCitations(text: string): AdrCitation[] {
   const links = [...text.matchAll(MARKDOWN_LINK)].flatMap((match) => {
     const [path = ''] = (match[1] ?? '').split('#');
@@ -326,12 +223,6 @@ export function adrCitations(text: string): AdrCitation[] {
   return [...links, ...bare];
 }
 
-/**
- * Rule 2: every ADR citation in one file resolves.
- *
- * @param exists Whether a repo-relative path exists. Injected, so a citation
- * and its target are a pair of values rather than a repo on disk.
- */
 export function validateCitations(
   file: string,
   text: string,
@@ -339,21 +230,15 @@ export function validateCitations(
 ): string[] {
   const errors: string[] = [];
   const from = posix.dirname(file);
-  // A template's links are relative to where it *renders*, not where it lives,
-  // and the generator knows that destination — so judge those by the file the
-  // path names rather than the directory it is written from.
   const isTemplate = file.endsWith('.hbs');
   const reported = new Set<string>();
 
-  /** A citation is dead only when it resolves nowhere plausible. */
   const dead = (target: string, rootRelativeToo: boolean) => {
     if (exists(posix.join(from, target))) return false;
     if (isTemplate && exists(target.replace(/^(\.\.\/)+/, ''))) return false;
     return !(rootRelativeToo && exists(target));
   };
 
-  // A markdown link renders relative to its own file, and only that; prose and
-  // comments cite both ways round, so those accept either reading.
   for (const { path, bare } of adrCitations(text)) {
     if (!dead(path, bare) || reported.has(path)) continue;
     reported.add(path);
@@ -364,14 +249,13 @@ export function validateCitations(
   return errors;
 }
 
-/** Rule 4: a package owning ADRs has a `GLOSSARY-MAP.md` row. */
 export function validateMapRows(
   directories: readonly AdrDirectory[],
   mapText: string,
 ): string[] {
   const errors: string[] = [];
   for (const { dir, owner } of directories) {
-    if (!owner) continue; // the root directory is the map's `## System-wide` list
+    if (!owner) continue;
     if (mapText.includes(`${dir}/`)) continue;
     errors.push(
       `${owner}/ owns ADRs in ${dir}/ but ${GLOSSARY_MAP} has no row linking them. ` +
@@ -384,11 +268,9 @@ export function validateMapRows(
 export interface AdrResult {
   readonly violations: Violations;
   readonly directories: readonly AdrDirectory[];
-  /** How many ADRs there are, across every directory. */
   readonly total: number;
 }
 
-/** Every rule above, over the tracked files `io` reports. */
 export function checkAdrs(io: RepoIo): AdrResult {
   const tracked = io.tracked();
   const directories = adrDirectories(tracked);
@@ -413,9 +295,6 @@ export function checkAdrs(io: RepoIo): AdrResult {
 
   for (const file of tracked) {
     if (!carriesCitations(file)) continue;
-    // `CLAUDE.md` and `.github/copilot-instructions.md` are symlinks to
-    // `AGENTS.md`; checking the same content twice would report every hit
-    // against a path that has no body.
     if (io.isSymlink(file)) continue;
     errors.push(
       ...validateCitations(file, io.read(file), (rel) => io.exists(rel)),
@@ -427,7 +306,6 @@ export function checkAdrs(io: RepoIo): AdrResult {
   }
 
   const violations = collectViolations();
-  // Sorted, so the report reads alphabetically rather than in traversal order.
   for (const warning of [...warnings].sort()) violations.warn(warning);
   for (const error of [...errors].sort()) violations.error(error);
 

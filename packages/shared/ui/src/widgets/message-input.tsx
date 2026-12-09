@@ -9,7 +9,6 @@ import { Input } from '../ui/input';
 
 interface MessageInputProps {
   onSend: (message: string) => void;
-  /** true while awaiting a response */
   isLoading: boolean;
   placeholder?: string;
   inputTestId?: string;

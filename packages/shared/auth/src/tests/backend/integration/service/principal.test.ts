@@ -1,14 +1,3 @@
-/**
- * The provider→neutral mappings, against sessions a real Better Auth resolves.
- *
- * These three used to exist twice, once per app, each migration writing its own
- * copy; they are collapsed here, so this is where a promote/demote is proved to
- * reach the admin gate — through one implementation, for both apps. Nothing is
- * mocked: the role comes back on a session resolved from a real cookie against
- * a real Postgres, which is the only way to exercise the gap this code exists
- * to cross (Better Auth omits the admin plugin's columns from `getSession`'s
- * static type, so the value is there and the type says otherwise).
- */
 import { TRPCError } from '@trpc/server';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -30,12 +19,9 @@ import {
   testEmail,
 } from '../../utils/fixtures';
 
-/** Sign up, seed to admin by direct write, and return a signed-in header set. */
 async function signedInAdmin() {
   const email = testEmail('principal-admin');
   const user = await signUp(email);
-  // Seeding the first admin is a database write by definition — `setRole`
-  // requires an existing admin to call it.
   await db
     .update(authUser)
     .set({ role: 'admin' })
@@ -43,7 +29,6 @@ async function signedInAdmin() {
   return signInAndGetHeaders(email);
 }
 
-/** Sign up, sign in, and resolve the session the way a request handler would. */
 async function signedInSession(label: string) {
   const email = testEmail(label);
   const created = await signUp(email);
@@ -73,9 +58,6 @@ describe('readSessionRole', () => {
     });
     expect(await currentRole()).toBe('admin');
 
-    // Demotion is `setRole(…, 'user')`, not a clear: the column has a
-    // `defaultRole`, so plain membership *is* a role
-    // ([ADR 0001](../../../../../docs/adr/0001-self-hosted-better-auth.md)).
     await auth.api.setRole({
       body: { userId: created.id, role: 'user' },
       headers: adminHeaders,
@@ -92,17 +74,12 @@ describe('readSessionRole', () => {
 
     const session = await auth.api.getSession({ headers });
 
-    // Fails closed rather than propagating a value `Roles` cannot mean.
     expect(session && readSessionRole(session.user)).toBeNull();
   });
 
   it('rejects a resolved session where a user row is expected', async () => {
     const { session } = await signedInSession('principal-shape');
 
-    // The bug this signature exists to stop: `{ session, user }` is not a user
-    // row, and passing it silently degraded every caller to non-admin back when
-    // the parameter was `unknown`. The assertion is the compile error itself —
-    // `@ts-expect-error` fails the typecheck if this line ever starts working.
     // @ts-expect-error — a session is not a user row.
     readSessionRole(session);
 
@@ -142,8 +119,6 @@ describe('toAdminUser', () => {
     const [listed] = users;
 
     expect(listed?.id).toBe(created.id);
-    // Every field is one Better Auth stores; the fabricated fields the old
-    // adapter produced are gone with the widget that wanted them.
     expect(listed && toAdminUser(listed)).toEqual({
       id: created.id,
       name: `Test ${email}`,
@@ -178,39 +153,9 @@ describe('toAdminUser', () => {
   });
 });
 
-/**
- * The whole chain the admin surface rests on, in one place: a role written by
- * `setRole` lands in a column, comes back on a session resolved from a real
- * cookie, survives `toPrincipal`, and decides the admin gate.
- *
- * The per-feature `adminProcedure` tests hand the gate a principal with the role
- * already set, which proves the gate reads `role` but not that a *promotion*
- * ever produces that principal. This test owns that half of the chain, and its
- * subject is `requireAdmin` — the gate body itself, called exactly as each
- * feature's `admin` middleware calls it.
- *
- * It deliberately builds no tRPC instance. `@acme/auth` is a `shared` package,
- * so it cannot import a feature's real `adminProcedure` (features sit above
- * it), and hand-rolling one here would be a sixth copy of the middleware wiring
- * — one with no telemetry and no timing, i.e. not the stack any feature
- * actually runs, sitting in the one file the generator can't keep in step. The
- * procedure envelope adds nothing this test asserts on: what turns a role into
- * a decision is `requireAdmin`, and the five features already prove their
- * `adminProcedure` is built from it.
- */
-
-/**
- * The gate's verdict for whoever this session belongs to: the admitted
- * principal's id, or the `TRPCError` code it refused with. One value for both
- * outcomes, so a promotion and a demotion read as the same assertion twice.
- */
 function verdictFor(session: Parameters<typeof toPrincipal>[0]) {
   const user = toPrincipal(session);
 
-  // Not an assertion for the test's benefit: the gate reads a session that has
-  // a principal on it, and a signed-out caller has none. The callers below are
-  // all signed in, so reaching this is a broken fixture, not a failed
-  // expectation.
   if (!user) throw new Error('expected a signed-in session');
 
   try {
@@ -249,8 +194,6 @@ describe('the admin gate', () => {
       .set({ role: 'superuser' })
       .where(eq(authUser.id, created.id));
 
-    // `readSessionRole` fails closed, so the gate never sees a role it cannot
-    // mean — a value the database will happily hold, since the column is text.
     expect(verdictFor(await auth.api.getSession({ headers }))).toBe(
       'UNAUTHORIZED',
     );

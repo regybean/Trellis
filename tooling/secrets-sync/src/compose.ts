@@ -1,11 +1,3 @@
-/**
- * The two directions of the sync, as pure functions over records.
- *
- * Pull composes the environment a file *should* hold: non-secret values from
- * the example, secret values from the vault. Push reduces a filled file to just
- * the part the vault is allowed to hold. Both are driven by the example, so
- * non-secret config never leaves the repo and secrets never enter it.
- */
 import type { EnvRecord } from './dotenv';
 import { isSecretKey } from './classify';
 
@@ -44,10 +36,7 @@ export interface SensitivePayload {
 /**
  * Reduce a filled env file to the keys the vault may hold.
  *
- * A key the example does not declare is reported rather than pushed: the
- * example is authoritative about what exists, so an undeclared key is either a
- * local experiment or a key someone forgot to declare, and guessing which one
- * by pushing it is how non-secret config ends up in a vault.
+ * A key the example does not declare is reported rather than pushed.
  */
 export function sensitiveOnly({
   example,

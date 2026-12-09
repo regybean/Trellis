@@ -1,18 +1,3 @@
-/**
- * useOptimisticMutationOptions — integration/hooks.
- *
- * Drives the real fragment through a real `QueryClient` and a real
- * `<ToastContainer />`, asserting cache contents and rendered DOM. This package
- * owns no router to fake at the HTTP boundary, so the query and the mutation
- * are plain promise-returning functions standing in for a server — the seam
- * under test is the cache protocol, not a transport. Nothing is mocked: no
- * `vi.fn`, no call-count assertions.
- *
- * The third case is the one the fragment exists for. Snapshotting before an
- * in-flight refetch has been cancelled captures a half-landed server response
- * as the rollback value, and nothing about getting that wrong fails loudly — so
- * it is asserted here once, rather than trusted at every call site.
- */
 import type { ReactNode } from 'react';
 import {
   QueryClient,
@@ -27,24 +12,20 @@ import { describe, expect, it } from 'vitest';
 
 import { useOptimisticMutationOptions } from '../../../../use-optimistic-mutation-options';
 
-/** The generic error handler's non-rate-limited message, as it renders. */
 const ERROR_TOAST = 'Service currently unavailable. Please try again later.';
 
 const ITEMS_KEY = ['items'];
 
-/** A fetch that stays in flight for the rest of the test. */
 const staysInFlight = () =>
   new Promise<string[]>(() => {
     // Never settles: whatever the cache holds is what the protocol put there.
   });
 
-/** A save that fails, late enough that the optimistic window is observable. */
 const failsToSave = () =>
   new Promise<string>((_resolve, reject) => {
     setTimeout(() => reject(new Error('save failed')), 50);
   });
 
-/** A save slow enough that the in-flight window can be asserted in. */
 const savesSlowly = (item: string) =>
   new Promise<string>((resolve) => {
     setTimeout(() => resolve(item), 200);
@@ -74,10 +55,6 @@ const wrapperFor = (queryClient: QueryClient) =>
     );
   };
 
-/**
- * A caller in the shape every real one takes: a list query, plus one mutation
- * whose entire declaration is its patch (here, append).
- */
 const useItems = (
   fetchItems: () => Promise<string[]>,
   saveItem: (item: string) => Promise<string>,
@@ -100,8 +77,6 @@ const useItems = (
 
 describe('useOptimisticMutationOptions', () => {
   it('shows the patch immediately, then reconciles to one row on settle', async () => {
-    // A fake server holding real state. The settle invalidation refetches it,
-    // so a client-minted row the server also stores reconciles to ONE row.
     const stored = ['a'];
     const fetchItems = () => Promise.resolve([...stored]);
     const saveItem = (item: string) => {
@@ -118,13 +93,10 @@ describe('useOptimisticMutationOptions', () => {
 
     await waitFor(() => expect(result.current.items).toEqual(['a', 'b']));
     await waitFor(() => expect(stored).toEqual(['a', 'b']));
-    // Still one 'b' after the server's own copy has been refetched.
     await waitFor(() => expect(result.current.items).toEqual(['a', 'b']));
   });
 
   it('rolls back to the pre-mutation contents and reports the failure', async () => {
-    // The settle refetch never lands, so the only thing that can restore the
-    // pre-mutation list is the rollback.
     let fetchCount = 0;
     const fetchItems = () => {
       fetchCount += 1;
@@ -149,8 +121,6 @@ describe('useOptimisticMutationOptions', () => {
     const fetchItems = () => {
       fetchCount += 1;
       if (fetchCount === 1) return Promise.resolve(['a']);
-      // The refetch in flight when the mutation starts. Held open so its
-      // response can be made to land AFTER the patch has been written.
       if (fetchCount === 2)
         return new Promise<string[]>((resolve) => {
           landStaleRefetch = resolve;
@@ -164,7 +134,6 @@ describe('useOptimisticMutationOptions', () => {
     });
     await waitFor(() => expect(result.current.items).toEqual(['a']));
 
-    // Put a refetch in flight, then mutate while it is still open.
     void queryClient.refetchQueries({ queryKey: ITEMS_KEY }).catch(() => {
       // The mutation cancels it; the rejection is the expected outcome.
     });
@@ -173,9 +142,6 @@ describe('useOptimisticMutationOptions', () => {
     act(() => result.current.add('b'));
     await waitFor(() => expect(result.current.items).toEqual(['a', 'b']));
 
-    // The stale fetch resolves while the save is still in flight — before the
-    // settle invalidation, which would supersede it anyway. A live fetch writes
-    // its body straight over the patch; a cancelled one is discarded.
     landStaleRefetch?.(['stale']);
     await flushReact();
 

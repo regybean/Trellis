@@ -75,11 +75,6 @@ export function ConversationSidebar({
     false,
   );
 
-  // Mobile-first default: when the user hasn't chosen a state yet, start
-  // collapsed on small viewports so the rail doesn't cover the chat. Reads
-  // real values only after mount — SSR renders expanded. Self-terminating:
-  // once a value is stored the guard is false, so this never overrides a
-  // deliberate choice.
   useEffect(() => {
     if (
       localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === null &&
@@ -89,8 +84,6 @@ export function ConversationSidebar({
     }
   }, [setCollapsed]);
 
-  // Clicks must still select a Conversation, so a small drag threshold
-  // distinguishes a click from a drag.
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
@@ -116,9 +109,6 @@ export function ConversationSidebar({
     setNewFolderName('');
   };
 
-  // Folder-resolution (dangling ids fall back to Date Buckets) and Date-Bucket
-  // grouping are the pure seam in lib/date-buckets. `conversations` arrives
-  // sorted updatedAt DESC, so per-group and per-bucket order is preserved.
   const folderIds = new Set(folders.map((f) => f.id));
   const { byFolder, buckets } = groupConversations(
     conversations,
@@ -305,8 +295,6 @@ function FolderSection({
         <button
           type="button"
           onClick={(e) => {
-            // Stop the click reaching the enclosing droppable / DndContext so
-            // the delete always fires (not swallowed as a drag interaction).
             e.stopPropagation();
             onDeleteFolder(folder.id);
           }}
@@ -316,8 +304,6 @@ function FolderSection({
           <Trash2 className="size-3.5" />
         </button>
       </div>
-      {/* Droppable lives inside the fold: a collapsed folder has no drop
-          target, so DnD can't file into it until re-expanded. */}
       {open && (
         <div
           ref={setNodeRef}
@@ -362,7 +348,6 @@ function DateBucketsSection({
   onMove,
   onDeleteConversation,
 }: DateBucketsSectionProps) {
-  // Dropping anywhere in the date area removes a Conversation from its Folder.
   const { setNodeRef, isOver } = useDroppable({ id: UNFILED_DROP_ID });
   // eslint-disable-next-line security/detect-object-injection
   const isEmpty = DATE_BUCKET_ORDER.every((b) => buckets[b].length === 0);

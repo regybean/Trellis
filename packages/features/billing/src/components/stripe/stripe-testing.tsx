@@ -42,7 +42,6 @@ export function StripeTesting() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Demo Purchase Section */}
         <div className="space-y-4">
           <h4 className="text-foreground font-medium">Demo Purchase</h4>
           <div className="border-primary bg-secondary/50 rounded-lg border border-dashed p-4">
@@ -69,7 +68,6 @@ export function StripeTesting() {
           </div>
         </div>
 
-        {/* Feature Testing Section */}
         <div className="space-y-4">
           <h4 className="text-foreground font-medium">
             Subscription Feature Testing

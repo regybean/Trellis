@@ -19,17 +19,11 @@ export default [
   ...testingConfig,
   ...nextConfig,
   {
-    // instrumentation.ts runs before env validation and uses Next.js-specific
-    // process.env variables that can't be validated through our env schema
     files: ['src/instrumentation.ts'],
     rules: {
       'no-restricted-properties': 'off',
       'turbo/no-undeclared-env-vars': 'off',
     },
   },
-  // No auth provider and no Stripe in this app's graph (ADR 0010), so the vendor
-  // containment default stands unrelaxed. What this adds is the composition
-  // root: seam implementations are constructed in one file per app (ADR 0006),
-  // and for a slim app that file is where "unmetered" is chosen.
   ...containmentOverride({ compositionRoot: 'src/server/deps.ts' }),
 ];

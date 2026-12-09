@@ -17,43 +17,17 @@ import {
 
 import type { DataSourceSummary } from '../hooks/use-documents-page';
 
-/**
- * The heavy end of the page's delete asymmetry: a type-the-name confirm for a
- * Data Source that still holds Documents.
- *
- * Friction tracks consequence, and that is the rule rather than a nicety. A
- * Document is one file, re-uploadable in seconds, so it deletes from a hover
- * trash with no confirm. A Source with Documents takes every one of them plus
- * everything indexed from them, across a database boundary, with no undo — so
- * the copy quotes the name, states the exact count, and says the index goes
- * too, and the button stays dead until the name is typed out.
- *
- * A Source with ZERO Documents never reaches this dialog: the page deletes it
- * immediately, with no confirmation at all. Confirming the deletion of an empty
- * container is the kind of prompt that teaches users to click through prompts.
- *
- * `source` is the LIVE row, resolved by the page against the list on every
- * render, and this component is mounted only while one is pending. So the count
- * in the copy tracks `documents.list` while the dialog sits open instead of
- * being frozen at the moment the trash was clicked, and a Source that
- * disappears from under the dialog takes the dialog with it.
- */
 export function DeleteDataSourceDialog({
   source,
   onConfirm,
   onClose,
   isDeleting,
 }: {
-  /** The Source under the knife. Live, not a snapshot taken at open-time. */
   source: DataSourceSummary;
   onConfirm: (id: string) => void;
   onClose: () => void;
   isDeleting: boolean;
 }) {
-  // Exact match, trimmed. Case-folding here would undercut the point: the
-  // friction IS reading the name off the dialog and reproducing it. One
-  // predicate, two readers — the schema that guards the submit and the button
-  // that stays dead until it passes.
   const matchesName = (typed: string) => typed.trim() === source.name;
 
   const form = useForm({
@@ -70,8 +44,6 @@ export function DeleteDataSourceDialog({
     },
   });
 
-  // The confirm button is dead until the name matches, so the field has to be
-  // read live rather than only at submit.
   const typed = useSelector(form.store, (state) => state.values.typed);
 
   return (

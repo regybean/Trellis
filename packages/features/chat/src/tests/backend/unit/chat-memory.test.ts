@@ -1,11 +1,3 @@
-/**
- * Chat-memory adapter — transform unit tests.
- *
- * The thread↔Conversation and stored-message↔Message transforms are pure, so
- * they are exercised here with fixtures rather than implicitly through the
- * router. Ownership and the Mastra-backed mutations are covered by the router
- * suite (they need a live thread store).
- */
 import { describe, expect, it } from 'vitest';
 
 import {

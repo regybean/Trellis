@@ -1,15 +1,3 @@
-/**
- * The test policy, rule by rule.
- *
- * Each of these used to be a whole workspace in a temp directory, because the
- * rule and the filesystem walk were the same code. They are statements about a
- * manifest and a list of paths, so that is what they are asserted against here;
- * the CLI keeps a thin subprocess layer of its own.
- *
- * The **passing** cases carry as much weight as the failures. `passWithNoTests`
- * stays on, so a file a rule waves through and the projects don't collect is a
- * test that silently never runs.
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -46,7 +34,6 @@ const SCRIPTS = {
   },
 };
 
-/** The script names a conforming package of `testClass` exposes. */
 const scriptsFor = (testClass: keyof typeof SCRIPTS) =>
   Object.keys(SCRIPTS[testClass]);
 
@@ -76,7 +63,6 @@ describe('the acme block', () => {
 
     expect(errors[0]).toContain('missing "acme.testClass"');
     expect(errors[0]).toContain('backend-library');
-    // Nothing further is checkable without a class.
     expect(policy).toBeUndefined();
   });
 

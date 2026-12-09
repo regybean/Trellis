@@ -1,47 +1,4 @@
 #!/usr/bin/env tsx
-/**
- * Test inventory — a markdown list of every test the suite collects.
- *
- * The test names in this repo read as behaviour, but they are only visible in a
- * passing run's scrollback, which makes auditing them impossible. This prints
- * them all, grouped and counted, without running a single one. Collection is
- * `vitest list` per package (see `./collect`), so no container starts and no
- * schema is pushed.
- *
- * A target narrows what is collected. A package name lists just that package.
- * An **app** name expands to the app's full transitive workspace closure,
- * tooling included, so the answer is what that deployable's suite actually
- * covers — platform packages are where low-value tests hide, and `@acme/redis`'s
- * durable-stream tests are load-bearing for chat, so nothing is trimmed. The
- * difference between a full app's inventory and a slim one's is then the
- * repo's subsetting claim, observable rather than asserted.
- *
- * Token resolution and the closure query come from `@acme/workspace-graph`, so
- * an app name means the same thing here as it does to `pnpm dev`.
- *
- * Output is markdown on stdout; progress and errors go to stderr, so the
- * markdown pipes cleanly. Nothing is written to the repo — this is an ad-hoc
- * read, not an artifact, so it stays out of the quality gate.
- *
- * `--layer` and `--kind` narrow the report to the path segments under
- * `src/tests/`; the canonical layout makes that prefix a filter axis rather than
- * a guess. They compose as an intersection, and every heading and count is
- * computed after the narrowing. `--out` writes the report to a file instead of
- * stdout. The group segment stays a heading and never becomes a third flag:
- * three ways to name a test is more than an audit needs.
- *
- * Usage:
- *   pnpm test:inventory                          # every package with tests
- *   pnpm test:inventory @acme/chat               # one package
- *   pnpm test:inventory <app>                    # an app's whole closure
- *   pnpm test:inventory --layer backend --kind unit
- *   pnpm test:inventory --kind unit,integration --out inventory.md
- *
- * Exit codes:
- *   0  inventory printed
- *   1  a package's collection failed (its stderr is reported)
- *   2  bad usage — a bad flag, or a target naming nothing or two things
- */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,15 +15,10 @@ import {
   inventoryLayers,
 } from './suites';
 
-/** A refusal, phrased for the human who typed the command. */
 function refuse(reason: string) {
   process.stderr.write(`test-inventory: ${reason}\n\n${USAGE}\n`);
 }
 
-/**
- * The whole command, returning its exit code rather than calling `process.exit`
- * — the entry below owns that.
- */
 async function run(argv: readonly string[]) {
   const parsed = parseArguments(argv);
   if (!parsed.ok) {

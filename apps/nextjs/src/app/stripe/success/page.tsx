@@ -7,11 +7,6 @@ import { StripeSuccessHandler } from '@acme/billing/server-next';
 
 import { auth } from '~/server/auth';
 
-/**
- * Post-checkout landing page. The viewer is resolved here and passed down: auth
- * is app-owned (ADR 0003), so `StripeSuccessHandler` takes the id rather than
- * reaching for a provider itself (#223).
- */
 export default async function StripeProcessingPage() {
   const session = await auth.api.getSession({ headers: await headers() });
 

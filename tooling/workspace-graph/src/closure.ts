@@ -1,19 +1,8 @@
-/**
- * The dependency graph: what a package's closure contains, and what that
- * closure declares it needs to run.
- *
- * The closure is asked of pnpm rather than walked here, so it is the resolver's
- * answer and not a second implementation of one. It reads the working tree
- * rather than a git ref: this answers what a checkout's graph says right now,
- * which is what every caller needs. (The bank asks the same question of a
- * commit instead, which is why it has its own walk.)
- */
 import { execFileSync } from 'node:child_process';
 
 import type { WorkspacePackage } from './workspace';
 import { readPackage } from './workspace';
 
-/** A project `pnpm ls --only-projects` reported for a closure. */
 export interface WorkspaceProject {
   readonly name: string;
   /** Absolute path to the project directory. */
@@ -88,15 +77,7 @@ export function closurePackages(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * The infrastructure the closure of `names` declares — the graph query behind
- * `pnpm dev` and `pnpm infra:up`
- * ([ADR 0001](../docs/adr/0001-graph-derived-dev-infra.md)).
- *
- * This is the candidate set: `pruneInfra` drops the services only needed under
- * a given configuration, from provider values the caller passes in — because
- * only the caller can import the authored development profiles that decide it.
- */
+// See ../docs/adr/0001-graph-derived-dev-infra.md
 export function closureInfra(root: string, names: readonly string[]): string[] {
   return declaredInfra(closurePackages(root, names));
 }

@@ -1,19 +1,3 @@
-/**
- * ConversationView — navigation contract.
- *
- * Renders the REAL <ConversationView> (sidebar + active Conversation) driving the
- * REAL useChat / useConversations hooks, network faked at the HTTP boundary via
- * trpcMsw. Asserts the deep-link URL the view projects onto the address bar via
- * the History API — the contract, not the internals.
- *
- * The URL must only carry the Conversation id once that Conversation is
- * resumable: a fresh chat stays on the bare route until the first Message is
- * sent; selecting an existing Conversation stamps its id immediately; a deep
- * link is already correct; "New chat" returns to bare. As in the ChatAssistant
- * test, the stream subscription can't be intercepted over httpLink, so send
- * tests use `onUnhandledRequest: 'bypass'` and assert the synchronous URL change
- * useChat.send drives before any network response.
- */
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
@@ -54,7 +38,6 @@ const conv = (sessionId: string, title: string): SelectConversationSummary => ({
   folderId: null,
 });
 
-// Base handlers so both hooks (useChat + useConversations) resolve for any id.
 const baseHandlers = (conversations: SelectConversationSummary[] = []) => [
   trpcMsw.chat.get.query(() => []),
   trpcMsw.chat.inflightTurn.query(() => ({ turnId: null })),

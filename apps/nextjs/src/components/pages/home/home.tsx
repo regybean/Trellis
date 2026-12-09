@@ -5,7 +5,6 @@ import { Button } from '@acme/ui';
 export function Home() {
   return (
     <div className="bg-background">
-      {/* Lede — asymmetric editorial hero */}
       <section className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
         <p className="text-muted-foreground mb-6 font-mono text-[11px] tracking-[0.28em] uppercase">
           Vol. I &mdash; No. 1 &middot; The Knowledge Desk
@@ -41,7 +40,6 @@ export function Home() {
             </div>
           </div>
 
-          {/* Marginalia column */}
           <aside className="border-border lg:col-span-4 lg:border-l lg:pl-8">
             <p className="text-muted-foreground font-mono text-[11px] tracking-[0.22em] uppercase">
               In this issue
@@ -83,7 +81,6 @@ export function Home() {
         </div>
       </section>
 
-      {/* Standfirst rule + pull quote */}
       <section className="border-border border-y">
         <div className="mx-auto max-w-6xl px-6 py-12">
           <blockquote className="text-foreground font-serif text-2xl leading-snug text-balance italic sm:text-3xl">

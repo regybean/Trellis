@@ -1,13 +1,3 @@
-/**
- * useBillingSync — integration/hooks.
- *
- * The hook's contract is a single cache-invalidation action: after Stripe syncs
- * a checkout server-side, `invalidateSubscription()` must invalidate the
- * Subscription + Credit-usage caches so a mounted consumer refetches. We drive
- * the real hook through a real QueryClient and observe the outcome — a live
- * query re-reads fresh data after invalidation — rather than spying on
- * invalidateQueries. Network faked at the HTTP boundary (MSW).
- */
 import { useQuery } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
@@ -51,7 +41,6 @@ describe('useBillingSync', () => {
       })),
     );
 
-    // A live consumer query plus the hook, sharing one QueryClient via Providers.
     const { result } = renderHook(
       () => {
         const trpc = useTRPC();
@@ -69,7 +58,6 @@ describe('useBillingSync', () => {
       expect(result.current.credit.data?.remaining).toBe(100),
     );
 
-    // Server state moves on (Stripe synced); invalidation forces the refetch.
     remaining = 42;
     result.current.sync.invalidateSubscription();
 

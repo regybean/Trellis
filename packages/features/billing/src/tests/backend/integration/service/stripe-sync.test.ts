@@ -9,23 +9,11 @@ import {
 import { getStripe } from '../../../../api/services/stripe-client';
 import { syncStripeDataToKV } from '../../../../api/services/stripe-sync';
 
-// `@acme/subscriptions` is real here (setup.ts mocks only its `credits`
-// façade), so the service contract — "subscription data lands in Redis" — is
-// asserted by reading back through the same public API the rest of the app
-// uses, not with a spy on setSubscriptionCache.
-
-// Behavioral fake for the Stripe SDK: each test supplies the subscription
-// shape. localstripe cannot serve the *real* Stripe `price` shape (it predates
-// the Prices API), so the shapes both servers return are covered over a fake
-// here; the localstripe half is then pinned against the container itself in
-// ./stripe-sync-localstripe.test.ts.
 vi.mock('../../../../api/services/stripe-client');
 
 const CUSTOMER_ID = 'cus_sync_test';
 const USER_ID = 'user_sync_test';
 
-// The pair a tier change leaves behind: the grant cancels the predecessor, then
-// creates the replacement.
 const CANCELED_PREDECESSOR = {
   id: 'sub_canceled',
   status: 'canceled',
@@ -138,11 +126,6 @@ describe('syncStripeDataToKV', () => {
     });
   });
 
-  // A customer mid-tier-change holds two subscriptions, and the list order they
-  // arrive in differs by server (real Stripe newest-first, localstripe
-  // oldest-first). Both orders must cache the active one — this is the seam
-  // where the ordering assumption used to live, so it is asserted here and not
-  // only over the pure ranking function.
   it.each([
     [
       'oldest-first, as localstripe lists',
@@ -181,8 +164,6 @@ describe('syncStripeDataToKV', () => {
       makeStripeFake([
         {
           id: 'sub_invalid',
-          // 'draft' is not in SubscriptionCacheSchema's status enum →
-          // validation fails → syncStripeDataToKV falls back to {status:'none'}
           status: 'draft',
           cancel_at_period_end: false,
           default_payment_method: null,

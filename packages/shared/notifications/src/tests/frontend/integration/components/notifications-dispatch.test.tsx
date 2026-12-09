@@ -8,11 +8,6 @@ import { AppQueryClientProvider } from '@acme/hooks';
 import type { Notification, NotificationRenderers } from '../../../../index';
 import { dispatchNotification, NotificationsProvider } from '../../../../index';
 
-// The dispatch → toast contract, asserted through a real `<ToastContainer />`.
-// Dispatch is factored as an independently-callable function, so we drive it
-// directly with synthetic envelopes — the un-drivable SSE tail (mounted by the
-// provider) stays out of the way.
-
 const envelope = (over: Partial<Notification> = {}): Notification => ({
   id: 'n-1',
   kind: 'plain',
@@ -22,9 +17,6 @@ const envelope = (over: Partial<Notification> = {}): Notification => ({
   ...over,
 });
 
-// The app's single QueryClient wraps the provider: the notifications provider
-// renders none of its own, so mounting it needs one exactly as an app supplies
-// one.
 function renderHarness(renderers?: NotificationRenderers) {
   return render(
     <AppQueryClientProvider>
@@ -45,14 +37,11 @@ describe('notification dispatch', () => {
     );
 
     expect(await screen.findByText('it broke')).toBeInTheDocument();
-    // level → toast.error maps to react-toastify's error variant.
     expect(document.querySelector('.Toastify__toast--error')).not.toBeNull();
   });
 
   it('lets a registered kind win over the default renderer', async () => {
-    // A custom renderer zod-parses its own opaque `data` and composes its own
-    // toast — the core never ships feature renderers
-    // ([ADR 0001](../../../../../docs/adr/0001-notifications-seam.md)).
+    // See packages/shared/notifications/docs/adr/0001-notifications-seam.md
     const renderers: NotificationRenderers = {
       'ingest.job-complete': (n) => {
         const { total } = z.object({ total: z.number() }).parse(n.data);
@@ -73,7 +62,6 @@ describe('notification dispatch', () => {
     );
 
     expect(await screen.findByText('indexed 7')).toBeInTheDocument();
-    // The default renderer's message must NOT appear — the custom one won.
     expect(screen.queryByText('ignored by custom renderer')).toBeNull();
   });
 

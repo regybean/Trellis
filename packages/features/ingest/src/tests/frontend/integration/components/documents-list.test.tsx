@@ -1,17 +1,3 @@
-/**
- * DocumentsList — integration/components.
- *
- * Prop-driven, like the rail and `IngestProgressView`: the rows arrive already
- * narrowed to the Source the user is standing in, because `useDocumentsPage`
- * owns that scoping. So the cases worth pinning here are the presentation rules
- * with no network in them — the loading and empty states, the chunk counts, and
- * the Source name that earns its place only in the roll-up.
- *
- * The delete OUTCOME — the row leaving the DOM and the success toast — is
- * asserted on the page instead (`documents-page.test.tsx`), where it runs
- * through MSW, the real `useDocuments` and a real QueryClient rather than a
- * callback.
- */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 

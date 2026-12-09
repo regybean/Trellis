@@ -1,35 +1,5 @@
 #!/usr/bin/env node
 // @ts-check
-/**
- * `bank.paths.json` completeness gate.
- *
- * The bank's *package* set is derived, so it cannot go stale. Everything at the
- * repo root is the opposite: a new root-level file or directory is invisible to
- * the derivation, so unless someone remembers to put it in a bundle or in
- * `exclude`, it silently becomes content no consumer can take and no reader can
- * see was left out.
- *
- * So every tracked root-level entry must be classified, one of three ways:
- *
- *   1. covered by a bundle path — including nested, since `scaffolding` names
- *      `turbo/generators` while the root entry is `turbo`;
- *   2. named in `exclude`, with the reason the field exists to carry; or
- *   3. a workspace root (`packages/`, `tooling/`) whose contents the package
- *      derivation already covers.
- *
- * Entries come from `git ls-files` rather than a directory listing, so the
- * untracked working dirs — `.cache`, `.turbo`, `logs`, `node_modules` — never
- * reach it.
- *
- * The root is asked of git, not derived from this file's own depth: a checker
- * that resolves to the wrong directory finds no inventory, takes the
- * consumer-repo branch below and exits 0, so the gate would pass while
- * enforcing nothing. An explicit root argument overrides it, which is also what
- * lets the rules be aimed at a fixture repo.
- *
- * Usage:
- *   node tooling/bank/src/check-bank-paths.mjs [repo-root]   # exit 1 naming anything unclassified
- */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -40,9 +10,6 @@ import { repoRoot } from './lib/bank.mjs';
 const ROOT = process.argv[2] ? resolve(process.argv[2]) : repoRoot();
 const PATHS_FILE = 'bank.paths.json';
 
-// `tooling/bank` is itself bank content — it rides the always-included
-// `delegated-tooling` bundle — so this file arrives in every consumer repo,
-// where there is no inventory to check and nothing to enforce.
 if (!existsSync(join(ROOT, PATHS_FILE))) {
   console.log(`check-bank-paths: no ${PATHS_FILE} — this repo is not a bank.`);
   process.exit(0);
@@ -51,7 +18,6 @@ if (!existsSync(join(ROOT, PATHS_FILE))) {
 /** @type {{ bundles: { name: string, paths: string[] }[], exclude: { path: string }[] }} */
 const inventory = JSON.parse(readFileSync(join(ROOT, PATHS_FILE), 'utf8'));
 
-/** Where each classified path came from, so a diagnostic can name the source. */
 const claimed = [
   ...inventory.bundles.flatMap((bundle) =>
     bundle.paths.map((path) => ({ path, source: `bundle "${bundle.name}"` })),
@@ -62,9 +28,6 @@ const claimed = [
   })),
 ];
 
-// An exclusion glob (`!apps/docs`) names a directory the workspace does *not*
-// claim, so it contributes no root. Its first segment would be `!apps`, which
-// classifies nothing and would sit in here looking like it did.
 const workspaceRoots = new Set(
   parseWorkspaceGlobs(readFileSync(join(ROOT, 'pnpm-workspace.yaml'), 'utf8'))
     .filter((glob) => !glob.startsWith('!'))
@@ -82,7 +45,6 @@ const unclassified = [...rootEntries]
   .filter((entry) => !workspaceRoots.has(entry))
   .filter(
     (entry) =>
-      // Either direction counts: a bundle may name the entry, or a path inside it.
       !claimed.some(
         ({ path }) =>
           path === entry ||

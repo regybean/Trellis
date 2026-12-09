@@ -1,16 +1,3 @@
-/**
- * Verifies `tooling/bank/src/bank-sync.mjs` — the pull half of the bank — against real
- * git repositories: a throwaway bank and a throwaway consumer, the script
- * copied in the way a consumer vendors it, and every assertion read back out of
- * git. The sandbox lives in `./bank-sandbox`, shared with the back-flow suite.
- *
- * Nothing is mocked — the point of the vendored-subset model is what git itself
- * does with the ancestry the script builds, so a fake git would assert nothing.
- *
- * No container either: this package's vitest config has no global setup, and
- * nothing here needs one. Git and a temp dir are the whole fixture.
- */
-
 import { spawn } from 'node:child_process';
 import {
   existsSync,
@@ -43,7 +30,6 @@ import {
 } from './bank-sandbox';
 import { readJson, stringField, stringMap } from './json';
 
-/** The commands the root exposes for this package, all five delegated. */
 const BANK_SCRIPTS = [
   'bank:contribute',
   'bank:sync',
@@ -54,20 +40,14 @@ const BANK_SCRIPTS = [
 
 afterEach(cleanupSandboxes);
 
-/**
- * Runs `--check`, returning its exit code and stdout. A non-zero exit is an
- * outcome here rather than a failure, so both paths come back the same shape.
- */
 function check(consumer: string) {
   return runScript(consumer, 'tooling/bank/src/bank-sync.mjs', ['--check']);
 }
 
-/** Repoints the consumer's manifest at another bank ref. */
 function pin(consumer: string, ref: string) {
   editManifest(consumer, { ref }, `consumer: pin ${ref}`);
 }
 
-/** Runs a sync expected to fail, returning its exit code and stderr. */
 function syncFailure(consumer: string) {
   const run = runScript(consumer, 'tooling/bank/src/bank-sync.mjs');
   if (run.status === 0)
@@ -75,14 +55,6 @@ function syncFailure(consumer: string) {
   return run;
 }
 
-/**
- * Reorganise the bank so the `docs` bundle's one prefix covers nothing.
- *
- * The bundle still names `docs`, and `docs/` no longer holds a tracked file, so
- * the prefix is now pointing at content the bank moved out from under its
- * subscribers — the failure the sync has to be loud about, because no
- * derivation would have caught it.
- */
 function emptyDocsBundle({ bank }: Sandbox) {
   git(bank, ['rm', '-q', 'docs/guide.md']);
   commit(bank, 'bank: retire the docs directory');
@@ -107,8 +79,6 @@ describe('bank:sync builds the vendor branch', () => {
 
     const stdout = sync(consumer);
 
-    // The two selected packages plus the always-included `root` bundle, and
-    // nothing else: no app, no unselected bundle, no bank.paths.json.
     expect(treePaths(consumer, 'vendor/bank')).toEqual([
       'pnpm-workspace.yaml',
       'tooling/eslint/index.js',
@@ -121,7 +91,6 @@ describe('bank:sync builds the vendor branch', () => {
       'git merge --allow-unrelated-histories vendor/bank',
     );
 
-    // The working branch and tree are untouched: the sync only writes the ref.
     expect(git(consumer, ['rev-parse', 'HEAD'])).toBe(headBefore);
     expect(git(consumer, ['status', '--porcelain'])).toBe('');
     expect(git(consumer, ['branch', '--show-current'])).toBe('main');
@@ -145,7 +114,6 @@ describe('bank:sync builds the vendor branch', () => {
     expect(stdout).toContain('git merge vendor/bank');
     expect(stdout).not.toContain('--allow-unrelated-histories');
 
-    // Real ancestry: the previous vendor commit is the merge base.
     expect(git(consumer, ['rev-parse', 'vendor/bank^'])).toBe(firstVendor);
     expect(git(consumer, ['merge-base', 'HEAD', 'vendor/bank'])).toBe(
       firstVendor,
@@ -219,7 +187,6 @@ describe('bank:sync builds the vendor branch', () => {
     expect(conflicted).toContain('<<<<<<<');
     expect(conflicted).toContain('consumer owns the first line');
     expect(conflicted).toContain('bank rewrote the first line');
-    // Unmerged index entries — git stopped rather than picking a side.
     expect(git(consumer, ['ls-files', '--unmerged'])).not.toBe('');
   });
 
@@ -242,14 +209,6 @@ describe('bank:sync builds the vendor branch', () => {
     expect(git(consumer, ['rev-parse', 'vendor/bank'])).toBe(vendorBefore);
   });
 
-  /**
-   * `upstream` and `ref` are the two manifest fields that reach git as
-   * arguments of their own. A leading `-` moves them out of value position and
-   * into option position, where git has options that run a command
-   * (`--upload-pack`, `--exec`). The manifest is a file in the consumer's own
-   * repo rather than a hostile input, but it is edited by hand and reviewed
-   * like any other file, so the refusal belongs in the tool.
-   */
   it.each([
     ['upstream', { upstream: '--upload-pack=touch ./pwned' }],
     ['ref', { ref: '--upload-pack=touch ./pwned' }],
@@ -266,7 +225,6 @@ describe('bank:sync builds the vendor branch', () => {
 });
 
 describe('bank:sync resolves the selection at the pinned ref', () => {
-  /** The package directories a synced tree holds, deduped from its file paths. */
   function packageDirs(consumer: string) {
     return [
       ...new Set(
@@ -278,8 +236,6 @@ describe('bank:sync resolves the selection at the pinned ref', () => {
   }
 
   it('takes the full transitive workspace closure of a named package', () => {
-    // @acme/db depends on @acme/logger, which devDepends on the eslint config.
-    // None of those three paths is authored anywhere.
     const { consumer } = setup({ packages: ['@acme/db'] });
 
     sync(consumer);
@@ -324,8 +280,6 @@ describe('bank:sync resolves the selection at the pinned ref', () => {
 
     sync(consumer);
 
-    // `.claude/settings.json` is authored and travels; the generated symlinks
-    // beside it are not named, so the prefix filter leaves them upstream.
     const paths = treePaths(consumer, 'vendor/bank');
     expect(paths).toContain('.claude/settings.json');
     expect(paths).not.toContain('.claude/skills/generated.md');
@@ -409,8 +363,6 @@ describe('bank:sync resolves the selection at the pinned ref', () => {
     const sandbox = setup({ packages: [], bundles: ['docs'] });
     sync(sandbox.consumer);
 
-    // A reorganisation *inside* the subscribed prefix is what the derivation is
-    // meant to absorb silently. Only an empty prefix is news.
     git(sandbox.bank, ['mv', 'docs/guide.md', 'docs/handbook.md']);
     commit(sandbox.bank, 'bank: rename the guide');
     sync(sandbox.consumer);
@@ -422,7 +374,6 @@ describe('bank:sync resolves the selection at the pinned ref', () => {
 });
 
 describe('bank:sync --check reports drift', () => {
-  /** Pins the consumer to a tag, syncs and merges it, then moves the bank on. */
   function fallBehind(sandbox: Sandbox) {
     const { bank, consumer } = sandbox;
     git(bank, ['tag', 'bank/2026-01-01']);
@@ -498,12 +449,10 @@ describe('bank:sync --check reports drift', () => {
 
     const { status, stdout } = check(consumer);
 
-    // Still up to date with the bank — a local edit is a report, not a pull.
     expect(status).toBe(0);
     expect(stdout).toContain('Locally modified vendored paths:');
     expect(stdout).toContain('tooling/eslint/index.js');
     expect(stdout).toContain('contributing them back');
-    // The consumer's own file is outside `include`, so it is not drift.
     expect(stdout).not.toContain('apps/consumer/own.ts');
   });
 
@@ -541,8 +490,6 @@ describe('bank:sync --check reports drift', () => {
     sync(consumer);
     merge(consumer, ['--allow-unrelated-histories']);
 
-    // Upstream, db swaps its logger dependency for a new cache package. Neither
-    // path is in any manifest, so --check is the only place this surfaces.
     writePackage(bank, 'packages/cache', {
       name: '@acme/cache',
       version: '0.0.0',
@@ -572,8 +519,6 @@ describe('bank:sync --check reports drift', () => {
     emptyDocsBundle(sandbox);
     const { status, stdout } = check(sandbox.consumer);
 
-    // Telling the human a bump would break is the whole job, so --check resolves
-    // non-strictly and reports where a sync aborts. It stays the behind outcome.
     expect(status).toBe(2);
     expect(stdout).toContain('match nothing at the bank tip');
     expect(stdout).toContain('bundle "docs"');
@@ -588,46 +533,12 @@ describe('bank:sync --check reports drift', () => {
     expect(check(consumer).status).toBe(1);
   });
 
-  /**
-   * Those three codes only mean anything if they survive the root script, so
-   * the delegation is exercised rather than read.
-   *
-   * The command under test is copied verbatim out of this repo's root
-   * `package.json` into a throwaway workspace, where `tooling/bank` is a stub
-   * that exits 2 on demand and can be deleted. Nothing here asserts a spelling:
-   * both `pnpm -C tooling/bank` and `pnpm --filter @acme/bank` reach that stub,
-   * and either is free to pass if it behaves.
-   *
-   * The second case is the one that separates them, and it is the reason the
-   * root uses `-C`. `--filter` on a name no package matches prints "No projects
-   * matched the filters" and exits **0**: in a repo whose bank never arrived —
-   * the failure the always-included bundle exists to prevent, one registration
-   * away at all times — `pnpm bank:sync --check` would answer "no drift" having
-   * looked at nothing. `-C` on a missing directory is an error.
-   */
   describe('the root delegation', () => {
     const rootManifest = readJson(join(repoRoot, 'package.json'));
     const rootScripts = stringMap(rootManifest, 'scripts');
 
-    /**
-     * The root's pnpm pin, carried into every scratch workspace. Without it
-     * corepack falls back to its machine-wide default, a different pnpm than
-     * the repo's — and a broken default (a corrupt corepack cache once looped
-     * `pnpm dlx` into thousands of processes) takes this suite down with it.
-     */
     const packageManager = stringField(rootManifest, 'packageManager');
 
-    /**
-     * The bank commands the root manifest actually defines.
-     *
-     * In the bank that is all five, asserted below: the bank authors the
-     * manifest every consumer receives, so a missing entry here is its own
-     * defect. A vendored copy is the consumer's to edit, and one of the five
-     * can do nothing in their repo — `check:bank-paths` has no inventory to
-     * enforce outside a bank and says so — so deleting it is tidying, and the
-     * case it feeds is absent there rather than red. What a consumer must
-     * *keep* is bootstrap.test.ts's rule, derived from the bundles.
-     */
     const declared = BANK_SCRIPTS.filter((script) => script in rootScripts);
     const isBank = existsSync(join(repoRoot, 'bank.paths.json'));
 
@@ -646,7 +557,6 @@ describe('bank:sync --check reports drift', () => {
       for (const dir of delegated.splice(0)) rmSync(dir, { recursive: true });
     });
 
-    /** The real root command, over a stub bank that exits `code`. */
     function scratchWorkspace(script: string, code: number, bank = true) {
       const command = rootScripts[script] ?? '';
       expect(command, `root package.json defines ${script}`).not.toBe('');
@@ -682,16 +592,8 @@ describe('bank:sync --check reports drift', () => {
       return dir;
     }
 
-    /** Room for a cold corepack fetch, and under the suite's 120s testTimeout. */
     const PNPM_TIMEOUT_MS = 60_000;
 
-    /**
-     * Runs pnpm in `dir`, resolving its exit code and stdout.
-     *
-     * The child leads its own process group, and a timeout kills the whole
-     * group: `spawnSync`'s `timeout` kills only the direct child, so a pnpm
-     * that re-invokes itself would leave its descendants running.
-     */
     function pnpm(dir: string, args: string[]) {
       const child = spawn('pnpm', args, {
         cwd: dir,
@@ -724,7 +626,6 @@ describe('bank:sync --check reports drift', () => {
       );
     }
 
-    /** Runs the root command the way a human at the repo root would. */
     async function runRoot(dir: string, script: string) {
       return (await pnpm(dir, ['run', script])).status;
     }

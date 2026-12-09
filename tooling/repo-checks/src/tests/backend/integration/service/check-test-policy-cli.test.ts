@@ -1,8 +1,3 @@
-/**
- * `check-test-policy` as a command: exit codes, the `--todos` listing, and the
- * root argument, with or without the flag beside it. The rules underneath have
- * their own unit tests.
- */
 import { afterAll, describe, expect, it } from 'vitest';
 
 import {

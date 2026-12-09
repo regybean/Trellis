@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { SelectConversationSummary } from '../../../api/schemas/chat-schema';
 import { bucketOf, groupConversations } from '../../../lib/date-buckets';
 
-// `now` is fixed mid-afternoon so "today" clearly starts at an earlier local
-// midnight and the 7-day window is unambiguous.
 const NOW = new Date('2026-06-30T15:00:00');
 
 describe('bucketOf', () => {
@@ -53,9 +51,6 @@ describe('groupConversations', () => {
   });
 
   it('falls a dangling Folder id back to its Date Bucket', () => {
-    // A deleted Folder leaves member threads with a folderId that no longer
-    // resolves. Rather than a per-Conversation write, the client returns them
-    // to their Date Bucket by simply failing to resolve the id.
     const dangling = makeConversation({
       sessionId: 'x',
       folderId: 'deleted-folder',
@@ -73,8 +68,6 @@ describe('groupConversations', () => {
   });
 
   it('groups un-foldered Conversations by Date Bucket, preserving DESC order', () => {
-    // Input arrives sorted updatedAt DESC (the server sorts); grouping must
-    // preserve that order within each bucket.
     const todayA = makeConversation({
       sessionId: 't1',
       updatedAt: new Date('2026-06-30T14:00:00'),

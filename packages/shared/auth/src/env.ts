@@ -3,26 +3,8 @@ import { z } from 'zod/v4';
 
 import { readEnv, resolveAppEnv, secretsOnly } from '@acme/env';
 
-/** The deploy-target selector, resolved at this slice's `process.env` edge. */
 const appEnv = resolveAppEnv(process.env.APP_ENV);
 
-/**
- * Better Auth's own secret, and **nothing else** — the env an app on the
- * self-hosted provider needs.
- *
- * The one key here is the one key the slice itself reads: `initAuth` pulls
- * `BETTER_AUTH_SECRET` out of this call. Declaring it here is what makes a
- * misconfigured app fail fast at boot rather than silently fall back to Better
- * Auth's hardcoded development secret. Generate with `openssl rand -base64 32`.
- *
- * **`BETTER_AUTH_URL` is deliberately not here** — it is authored by each app's
- * own `createEnv`. It is the origin the auth routes are mounted on, and each
- * app mounts them on its own port. That is the same fact `initAuth` already
- * encodes by taking `baseUrl` as a parameter instead of reading it — a
- * slice-level declaration would be a slice validating a key it never reads and
- * cannot author a default for, while the app can author one per profile like
- * any other config row.
- */
 export function betterAuthEnv() {
   return createEnv({
     clientPrefix: 'NEXT_PUBLIC_',

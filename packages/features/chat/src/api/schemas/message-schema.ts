@@ -1,8 +1,5 @@
 import { z } from 'zod';
 
-// Client-facing Message contract. Messages are now persisted by Mastra Memory
-// (mastra_messages); these schemas describe how a single turn is exposed to the
-// UI, decoupled from the storage layout.
 export const selectMessageSchema = z.object({
   id: z.string(),
   sessionId: z.uuid(),

@@ -1,12 +1,3 @@
-/**
- * `hydrateEnv` — what a suite's `process.env` becomes, as a value.
- *
- * The rule used to run as a top-level side effect, so the only way to exercise
- * it was to import the module in the right order and read `process.env` back.
- * As a function over a record, the Redis allocation and the url rewrite are
- * assertable directly: nothing is injected, nothing is written, and the real
- * environment stays real.
- */
 import { describe, expect, it } from 'vitest';
 
 import { hydrateEnv } from '../../../env-hydration';

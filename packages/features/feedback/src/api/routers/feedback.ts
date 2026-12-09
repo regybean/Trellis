@@ -14,22 +14,7 @@ import {
 } from '../schemas/feedback-schema';
 import { createTRPCRouter, db, protectedProcedure } from '../trpc';
 
-/**
- * Message feedback router. The `submit` mutation is the worked example of the
- * ownership seam: a Drizzle-owned, app-managed row (`message_feedback`) that
- * annotates Mastra-owned identifiers, with integrity enforced in code rather
- * than by a database foreign key.
- *
- *   1. The thread must be owned by the caller — checked (and its FORBIDDEN
- *      mapping applied) through `assertOwnedThreadForTRPC` in `@acme/rag`, the
- *      single tRPC adapter for the ownership rule shared with the chat feature.
- *   2. The message must exist in that thread — read from Mastra-owned data via
- *      the `@acme/rag` Drizzle mirror of `mastra_messages`.
- *   3. The feedback is upserted, one row per (user, message).
- */
 export const feedbackRouter = createTRPCRouter({
-  // The caller's feedback for a message (zero | one). Filtered by userId so a
-  // caller only ever reads their own feedback.
   forMessage: protectedProcedure
     .input(MessageFeedbackRequest)
     .query(async ({ ctx, input }) => {
@@ -50,15 +35,11 @@ export const feedbackRouter = createTRPCRouter({
       return selectFeedbackSchema.parse(row);
     }),
 
-  // Submit (or update) feedback for a message in an owned conversation.
   submit: protectedProcedure
     .input(SubmitFeedbackRequest)
     .mutation(async ({ ctx, input }) => {
       const { id: userId } = ctx.session.user;
 
-      // 1. Thread ownership — the Mastra-owned ownership fact. Foreign ownership
-      // is mapped to FORBIDDEN inside the shared adapter; absence is a NOT_FOUND
-      // here (feedback requires an existing conversation).
       const thread = await assertOwnedThreadForTRPC(input.threadId, userId);
       if (!thread) {
         throw new TRPCError({
@@ -67,7 +48,6 @@ export const feedbackRouter = createTRPCRouter({
         });
       }
 
-      // 2. Message existence — read Mastra-owned rows through the Drizzle mirror.
       const [message] = await db
         .select({ id: mastraMessages.id })
         .from(mastraMessages)
@@ -86,7 +66,6 @@ export const feedbackRouter = createTRPCRouter({
         });
       }
 
-      // 3. Upsert — one row per (user, message).
       const values = insertFeedbackSchema.parse({
         messageId: input.messageId,
         threadId: input.threadId,
@@ -122,7 +101,6 @@ export const feedbackRouter = createTRPCRouter({
       return selectFeedbackSchema.parse(saved);
     }),
 
-  // Clear the caller's feedback for a message (toggle off).
   remove: protectedProcedure
     .input(MessageFeedbackRequest)
     .mutation(async ({ ctx, input }) => {

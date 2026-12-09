@@ -1,14 +1,3 @@
-/**
- * useSubscriptionDetails — integration/hooks.
- *
- * The hook is the frontend's contract: it reads the viewer's Subscription +
- * Credit usage, gated on the auth seam being loaded + signed in. Drive the real
- * hook through a real QueryClient with the network faked at the HTTP boundary
- * (MSW), and assert the *returned state* — never mock trpc/react or spy on
- * procedures. Auth is not mocked either: `setAuth` renders the real
- * `AuthStatusProvider` the app mounts, because the seam is a plain context the
- * feature owns.
- */
 import { renderHook, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import {
@@ -71,8 +60,6 @@ describe('useSubscriptionDetails', () => {
   it('stays loading with no data while signed out (queries disabled)', () => {
     setAuth({ signedIn: false });
 
-    // No handlers registered: onUnhandledRequest:'error' would trip if the
-    // disabled queries fired — proving the auth gate holds them.
     const { result } = renderUseSubscriptionDetails();
 
     expect(result.current.isLoading).toBe(true);

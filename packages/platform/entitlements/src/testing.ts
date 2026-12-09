@@ -1,17 +1,3 @@
-/**
- * The test double for the entitlements contract — a mock `EntitlementsProvider`
- * a backend test injects into its tRPC context.
- *
- * It lives here, next to the contract it implements, for the same reason
- * `unlimitedEntitlements` does: the tier vocabulary is this package's, so this
- * is the only package that can name `SubscriptionTier` and `CreditBalance`
- * without acquiring a billing dependency. It used to live in
- * `@acme/trpc/testing`, which meant every feature's test context imported tiers
- * and credits to build a caller — `feedback` and `ingest` included, neither of
- * which has a tier to set.
- *
- * Shipped on the `./testing` subpath so production code never pulls it in.
- */
 import type {
   CreditBalance,
   Entitlements,
@@ -27,12 +13,6 @@ export interface TestEntitlementsOptions {
   credits: CreditBalance;
 }
 
-/**
- * The subscription a real `@acme/subscriptions` adapter would resolve for a
- * tier. `Basic` is the canonical no-billing `{ status: 'none' }`; paid tiers get
- * an active, Stripe-shaped record so billing's tier gate and `subscription.status`
- * reads run against a realistic shape.
- */
 function subscriptionForTier(tier: SubscriptionTier): SubscriptionCache {
   if (tier === 'Basic') return { status: 'none' };
   const periodStart = Math.floor(Date.now() / 1000);
@@ -48,7 +28,6 @@ function subscriptionForTier(tier: SubscriptionTier): SubscriptionCache {
   };
 }
 
-/** What the mock provider's `resolve()` answers with, for a given tier. */
 function resolveEntitlements(opts: TestEntitlementsOptions): Entitlements {
   return {
     subscription: subscriptionForTier(opts.tier),

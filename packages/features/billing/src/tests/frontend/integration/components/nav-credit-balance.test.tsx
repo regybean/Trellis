@@ -1,11 +1,3 @@
-/**
- * NavCreditBalance — integration/components.
- *
- * The row an app mounts in its signed-in menu. Drive the real component through
- * the real hook and QueryClient with the network faked at the HTTP boundary
- * (MSW), and assert what renders. Auth is the real seam provider, as the app
- * mounts it.
- */
 import { screen, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import {
@@ -79,8 +71,6 @@ describe('NavCreditBalance', () => {
   });
 
   it('clamps a refunded balance rather than reporting negative usage', async () => {
-    // `credits.refund` is an uncapped incrBy, so a refunded Generation can push
-    // `remaining` past `limit` and the server's percentage below zero.
     server.use(
       subscription('Basic'),
       credits({ remaining: 251, limit: 250, usagePercentage: -1 }),
@@ -93,7 +83,6 @@ describe('NavCreditBalance', () => {
     });
 
     expect(bar).toHaveAttribute('aria-valuenow', '0');
-    // The raw balance is still the truth about the account.
     expect(await screen.findByText('251 / 250')).toBeInTheDocument();
   });
 

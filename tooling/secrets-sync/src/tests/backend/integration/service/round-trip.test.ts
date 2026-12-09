@@ -1,17 +1,3 @@
-/**
- * The whole tool, end to end, against LocalStack's Secrets Manager: `env:push`
- * stores only the secret keys, `env:pull` rebuilds the `.env` from the example
- * (non-secrets) merged with the vault (secrets).
- *
- * It drives the real `scripts/env-*.sh` — the shell, the backend dispatch and
- * the `aws` adapter included — because that composition is the contract, and
- * the defects this package was extracted to fix all lived in the seam between
- * the shell and the logic. The `aws` CLI (used by the adapter and by the
- * assertions here) ships on the local machine and on CI runners.
- *
- * Nothing in the repo is touched: a sandbox directory holds the `.env`, and a
- * `SECRETS_CONFIG` of its own points the run at it by absolute path.
- */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,7 +15,6 @@ import {
 
 const SECRET_NAME = 'secrets-sync-test';
 const here = dirname(fileURLToPath(import.meta.url));
-// src/tests/backend/integration/service -> repo root is seven levels up.
 const repoRoot = resolve(here, '../../../../../../../');
 
 const awsEnv = {
@@ -106,7 +91,6 @@ beforeEach(() => {
 
 describe('aws secrets backend against LocalStack', () => {
   it('pushes only secrets, then pull rebuilds .env from example + vault', () => {
-    // A developer's filled .env: non-secrets from the example + real secrets.
     writeFileSync(
       envFile,
       [
@@ -121,20 +105,18 @@ describe('aws secrets backend against LocalStack', () => {
 
     runScript('env-push.sh');
 
-    // Only the empty-in-example, non-NEXT_PUBLIC_ keys are secret.
     const stored = storedSecret();
     expect(Object.keys(stored).sort()).toEqual(['API_SECRET', 'PRIVATE_KEY']);
     expect(stored.API_SECRET).toBe('super-secret-value');
 
-    // Pull into a clean slate and assert the round-trip.
     rmSync(envFile);
     runScript('env-pull.sh');
     const rebuilt = readFileSync(envFile, 'utf8');
 
-    expect(rebuilt).toMatch(/^PUBLIC_URL=http:\/\/localhost:3000$/m); // non-secret from example
-    expect(rebuilt).toMatch(/^DB_PORT=5432$/m); // non-secret from example
-    expect(rebuilt).toMatch(/^API_SECRET=super-secret-value$/m); // secret from vault
-    expect(rebuilt).toMatch(/^NEXT_PUBLIC_TOKEN=$/m); // non-secret, stayed empty
+    expect(rebuilt).toMatch(/^PUBLIC_URL=http:\/\/localhost:3000$/m);
+    expect(rebuilt).toMatch(/^DB_PORT=5432$/m);
+    expect(rebuilt).toMatch(/^API_SECRET=super-secret-value$/m);
+    expect(rebuilt).toMatch(/^NEXT_PUBLIC_TOKEN=$/m);
   });
 
   it('round-trips a secret whose value contains a newline', () => {
@@ -161,8 +143,6 @@ describe('aws secrets backend against LocalStack', () => {
     rmSync(envFile);
     runScript('env-pull.sh');
 
-    // Back through the file: the value the vault holds is the value we started
-    // with, and it survives being written out and read in again.
     runScript('env-push.sh');
     expect(storedSecret().PRIVATE_KEY).toBe(key);
   });

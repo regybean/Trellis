@@ -1,10 +1,3 @@
-/**
- * Typed billing-error seam tests.
- *
- * Replaces the untested cross-file string coupling: the checkout UI used to
- * substring-match prose error messages. Now it branches on a stable code, and
- * this round-trips billingError -> toBillingErrorCode to lock the contract.
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -19,7 +12,6 @@ describe('billingError / toBillingErrorCode', () => {
       const error = billingError(code, 'BAD_REQUEST', 'human readable');
       expect(error.message).toBe(code);
       expect(toBillingErrorCode(error)).toBe(code);
-      // Human text is preserved on the cause, not the machine message.
       const { cause } = error;
       expect(cause).toBeInstanceOf(Error);
       if (cause instanceof Error) {
@@ -29,7 +21,6 @@ describe('billingError / toBillingErrorCode', () => {
   });
 
   it('recovers a code from a plain serialized error shape (client side)', () => {
-    // TRPCClientError only carries `message` — simulate that shape.
     const serialized = { message: BillingErrorCode.NoDefaultPrice };
     expect(toBillingErrorCode(serialized)).toBe(
       BillingErrorCode.NoDefaultPrice,

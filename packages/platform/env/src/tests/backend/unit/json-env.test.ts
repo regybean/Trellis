@@ -5,16 +5,6 @@ import { z } from 'zod/v4';
 import { jsonEnv } from '../../../json-env';
 import { withProfiles } from '../../../profiles';
 
-/**
- * `jsonEnv` is exercised through a real `createEnv` call for the same reason
- * `withProfiles` is: it only means anything inside one. Both of its inputs are
- * real and both are covered — the authored literal arriving through
- * `.prefault()`, and the JSON string arriving through `runtimeEnv`.
- *
- * The shapes mirror the kinds of key in the tree that need it: a record
- * (`CREDIT_LIMITS`), a discriminated union (`MODELS_CHAT`, `STRIPE_CONNECTION`)
- * and a boolean (`MEMORY_SEMANTIC_RECALL`).
- */
 const provider = z.discriminatedUnion('provider', [
   z.object({ provider: z.literal('ollama'), baseUrl: z.url() }),
   z.object({ provider: z.literal('bedrock'), region: z.string().nonempty() }),
@@ -51,11 +41,6 @@ describe('jsonEnv — the authored literal', () => {
   });
 
   it('still validates the literal rather than waving it through', () => {
-    // A profile value is fed *through* the schema by `.prefault()`, so a wrong
-    // literal fails at boot — `jsonEnv`'s union must not become an escape hatch
-    // from that. The literal has to fail a *refinement* to be testable at all:
-    // anything the shape rejects outright is already a compile error on the
-    // literal, which is the union's other job.
     expect(() =>
       createEnv({
         isServer: true,
@@ -81,9 +66,6 @@ describe('jsonEnv — the environment override', () => {
   });
 
   it('takes a whole discriminated-union variant as one document', () => {
-    // Structured keys are overridden whole (`MODELS_CHAT`, not
-    // `MODELS_CHAT__provider`): the union exists so a half-configured value
-    // cannot be represented, and per-field override would give that back.
     const env = sampleEnv({
       MODEL: '{"provider":"bedrock","region":"eu-west-2"}',
     });
@@ -92,9 +74,6 @@ describe('jsonEnv — the environment override', () => {
   });
 
   it('reads a boolean as JSON, so "false" is false', () => {
-    // The reason a boolean is not `z.coerce.boolean()`: coercion makes every
-    // non-empty string true, so an operator disabling something would have
-    // enabled it.
     expect(sampleEnv({ ENABLED: 'false' }).ENABLED).toBe(false);
   });
 
@@ -107,8 +86,6 @@ describe('jsonEnv — the environment override', () => {
   });
 
   it('falls back to the authored value when the variable is empty', () => {
-    // `emptyStringAsUndefined` — an exported-but-blank variable is "unset", not
-    // "an empty record".
     expect(sampleEnv({ LIMITS: '' }).LIMITS).toEqual(AUTHORED_LIMITS);
   });
 });

@@ -8,7 +8,6 @@ import { useSyncExternalStore } from 'react';
 // notify same-tab subscribers by dispatching a `storage` event (the native one
 // only fires in other tabs). Feature-local — not exported from the package.
 
-// Module-level so the subscription reference is stable across renders.
 function subscribe(onChange: () => void) {
   globalThis.addEventListener('storage', onChange);
   return () => globalThis.removeEventListener('storage', onChange);

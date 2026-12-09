@@ -1,15 +1,3 @@
-/**
- * useConversations — integration/hooks.
- *
- * Drives the REAL useConversations hook through a real QueryClient with the
- * network faked at the HTTP boundary (MSW via trpcMsw). Asserts returned state
- * and cache transitions — optimistic updates visible immediately, rolling back
- * on error, reconciling on settle.
- *
- * No subscriptions: useConversations uses only queries and mutations, so MSW
- * can intercept all network calls and onUnhandledRequest:'error' is used
- * throughout.
- */
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -24,7 +12,6 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-// ── Fixtures ─────────────────────────────────────────────────────────────
 const conv = (sessionId: string, title: string): SelectConversationSummary => ({
   sessionId,
   title,
@@ -42,10 +29,8 @@ const folder = (id: string, name: string): SelectFolder => ({
 const renderUseConversations = () =>
   renderHook(() => useConversations(), { wrapper: Providers });
 
-/** The generic error handler's non-rate-limited message, as it renders. */
 const ERROR_TOAST = 'Service currently unavailable. Please try again later.';
 
-// ── Reads ──────────────────────────────────────────────────────────────────
 describe('useConversations – reads', () => {
   it('returns empty arrays before data loads', async () => {
     server.use(
@@ -55,7 +40,6 @@ describe('useConversations – reads', () => {
 
     const { result } = renderUseConversations();
 
-    // Before queries resolve, arrays default to [].
     expect(result.current.conversations).toEqual([]);
     expect(result.current.folders).toEqual([]);
 
@@ -82,13 +66,11 @@ describe('useConversations – reads', () => {
   });
 });
 
-// ── deleteConversation ─────────────────────────────────────────────────────
 describe('useConversations – deleteConversation', () => {
   it('removes conversation optimistically before server responds', async () => {
     const id = crypto.randomUUID();
     const c1 = conv(id, 'To delete');
     const c2 = conv(crypto.randomUUID(), 'Keeper');
-    // Return only the keeper after the mutation settles (server reconciliation).
     let listCalls = 0;
     server.use(
       trpcMsw.chat.list.query(() => {
@@ -109,7 +91,6 @@ describe('useConversations – deleteConversation', () => {
 
     act(() => result.current.deleteConversation(id));
 
-    // Optimistic update removes the row before the server responds.
     await waitFor(() =>
       expect(
         result.current.conversations.find((c) => c.sessionId === id),
@@ -121,8 +102,6 @@ describe('useConversations – deleteConversation', () => {
     const id = crypto.randomUUID();
     const c1 = conv(id, 'Resilient');
     const c2 = conv(crypto.randomUUID(), 'Keeper');
-    // Serve the list once, then leave the settle refetch hanging: the ONLY
-    // thing that can restore both rows is the rollback itself.
     let listCalls = 0;
     server.use(
       trpcMsw.chat.list.query(async () => {
@@ -146,21 +125,16 @@ describe('useConversations – deleteConversation', () => {
 
     act(() => result.current.deleteConversation(id));
 
-    // The toast is written after the rollback, so its arrival is the signal
-    // that the error path has finished — no polling for a window that the
-    // optimistic removal and its undo both pass through in one tick.
     expect(await screen.findByText(ERROR_TOAST)).toBeDefined();
     expect(result.current.conversations).toEqual(before);
   });
 });
 
-// ── setFolder ──────────────────────────────────────────────────────────────
 describe('useConversations – setFolder', () => {
   it('patches folderId in the cache optimistically', async () => {
     const sid = crypto.randomUUID();
     const fid = crypto.randomUUID();
     const c1 = conv(sid, 'Chat to move');
-    // Second list call returns the updated row so the settled state matches.
     let listCalls = 0;
     server.use(
       trpcMsw.chat.list.query(() => {
@@ -179,7 +153,6 @@ describe('useConversations – setFolder', () => {
 
     act(() => result.current.setFolder(sid, fid));
 
-    // Optimistic: folderId is patched before the server responds.
     await waitFor(() => {
       const c = result.current.conversations.find((x) => x.sessionId === sid);
       expect(c?.folderId).toBe(fid);
@@ -202,7 +175,6 @@ describe('useConversations – setFolder', () => {
 
     act(() => result.current.setFolder(sid, crypto.randomUUID()));
 
-    // After rollback, the original folderId (null) is restored.
     await waitFor(() => {
       const c = result.current.conversations.find((x) => x.sessionId === sid);
       expect(c?.folderId).toBeNull();
@@ -210,10 +182,8 @@ describe('useConversations – setFolder', () => {
   });
 });
 
-// ── createFolder ───────────────────────────────────────────────────────────
 describe('useConversations – createFolder', () => {
   it('appends folder optimistically before server responds', async () => {
-    // Folder list starts empty; after mutation settles it returns the new row.
     let folderCalls = 0;
     const newFolderId = crypto.randomUUID();
     server.use(
@@ -232,7 +202,6 @@ describe('useConversations – createFolder', () => {
 
     act(() => result.current.createFolder('New folder'));
 
-    // Optimistic row appears immediately with userId='' (client-minted).
     await waitFor(() =>
       expect(
         result.current.folders.find((f) => f.name === 'New folder'),
@@ -241,9 +210,6 @@ describe('useConversations – createFolder', () => {
   });
 
   it('reconciles the client-minted id to one row when the server settles', async () => {
-    // A fake server holding real state: it stores the id the client minted, so
-    // the settle refetch returns the same folder the optimistic patch appended.
-    // Two rows here would mean the optimistic copy outlived the reconciliation.
     const stored: SelectFolder[] = [];
     server.use(
       trpcMsw.chat.list.query(() => []),
@@ -260,9 +226,6 @@ describe('useConversations – createFolder', () => {
 
     act(() => result.current.createFolder('Reconciled'));
 
-    // The optimistic row carries userId='' (the client has no user id);
-    // the server's carries a real one, so the settled row is provably the
-    // refetched one and provably the only one.
     await waitFor(() => expect(stored).toHaveLength(1));
     await waitFor(() =>
       expect(result.current.folders).toEqual([
@@ -285,7 +248,6 @@ describe('useConversations – createFolder', () => {
 
     act(() => result.current.createFolder('Broken folder'));
 
-    // Optimistic row appears then rolls back after error.
     await waitFor(() =>
       expect(
         result.current.folders.find((f) => f.name === 'Broken folder'),
@@ -294,12 +256,10 @@ describe('useConversations – createFolder', () => {
   });
 });
 
-// ── deleteFolder ───────────────────────────────────────────────────────────
 describe('useConversations – deleteFolder', () => {
   it('removes folder optimistically', async () => {
     const fid = crypto.randomUUID();
     const f1 = folder(fid, 'Doomed folder');
-    // Second folders list call returns empty (server has deleted the folder).
     let folderCalls = 0;
     server.use(
       trpcMsw.chat.list.query(() => []),
@@ -316,7 +276,6 @@ describe('useConversations – deleteFolder', () => {
 
     act(() => result.current.deleteFolder(fid));
 
-    // Optimistic: folder removed from cache immediately.
     await waitFor(() =>
       expect(result.current.folders.find((f) => f.id === fid)).toBeUndefined(),
     );
@@ -338,7 +297,6 @@ describe('useConversations – deleteFolder', () => {
 
     act(() => result.current.deleteFolder(fid));
 
-    // After rollback, folder is restored.
     await waitFor(() =>
       expect(result.current.folders.find((f) => f.id === fid)).toBeDefined(),
     );

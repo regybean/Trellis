@@ -1,13 +1,3 @@
-/**
- * useFeedback — integration/hooks.
- *
- * The hook is the frontend's contract (logic lives in `src/hooks/` per the slice
- * contract). This is the reference hook test: drive the real hook through a real
- * QueryClient with the network faked at the HTTP boundary (MSW via `trpcMsw`),
- * then assert the *returned state* — `rating` transitions after a mutation's
- * `onSettled` invalidation refetches. No mock-call assertions; the contract is
- * the observable state, not which procedure fired.
- */
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';

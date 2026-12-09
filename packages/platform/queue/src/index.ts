@@ -6,14 +6,8 @@ import { env as redisEnv } from '@acme/redis/env';
 
 import { env } from './env';
 
-// Re-exported so consumers (the sole processor home, @acme/chat) can type their
-// processor as `Job<T>` without importing `bullmq` directly — @acme/queue is the
-// only package that may depend on BullMQ (enforced by the boundary check).
 export type { Job } from 'bullmq';
 
-// BullMQ manages its own ioredis connections internally when given plain options,
-// separate from @acme/redis's clients — but the connection string is sourced from
-// @acme/redis's env home (`REDIS_URL` is authored config), not a queue env row.
 // maxRetriesPerRequest: null is required for Worker blocking commands to avoid
 // ioredis timing them out.
 const parseRedisUrl = (url: string) => {
@@ -30,12 +24,6 @@ const parseRedisUrl = (url: string) => {
 
 const connection = parseRedisUrl(redisEnv.REDIS_URL);
 
-// Per-app BullMQ key prefix. Every app shares one Redis instance, so without a
-// per-app prefix all four apps' workers would drain the same `bull:generation`
-// list — a worker could process another app's job and then persist under the
-// wrong Redis namespace / Postgres schema. NEXT_PUBLIC_WEBAPP is the same app
-// identity @acme/redis uses for nsKey, so producer (chat.send) and consumer
-// (app worker.ts) — both running under the app's env — resolve the same prefix.
 const prefix = env.NEXT_PUBLIC_WEBAPP;
 
 export const QUEUE_NAMES = {

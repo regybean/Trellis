@@ -1,12 +1,3 @@
-/**
- * PricingPage — integration/components.
- *
- * The real tRPC client + real usePricing hook run through a real QueryClient
- * with the network faked at the HTTP boundary via MSW (trpcMsw). The viewer's
- * auth state comes from the real `AuthStatusProvider` via `setAuth`, not a mock.
- * We assert rendered DOM states and observable outcomes (button text, disabled,
- * toast text) — never spy on mutations or mock trpc/react.
- */
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
@@ -68,10 +59,8 @@ describe('PricingPage', () => {
   });
 
   it('all buttons show sign-in variants when logged out (no subscription fetched)', () => {
-    // Unauthenticated — subscription query is disabled; signin variant buttons render immediately
     renderWithProviders(<PricingPage />);
 
-    // Basic shows "Login to Start"; paid plans show "Choose <Name>"
     expect(
       screen.getByRole('button', { name: /login to start/i }),
     ).toBeInTheDocument();
@@ -135,7 +124,6 @@ describe('PricingPage', () => {
     setAuth({ signedIn: true });
     server.use(
       basicSubscription(),
-      // Never-resolving mutation keeps the button in processing state
       trpcMsw.account.createCheckoutSession.mutation(
         () =>
           new Promise<never>(() => {
@@ -152,7 +140,6 @@ describe('PricingPage', () => {
     });
     await user.click(chooseStandard);
 
-    // Button becomes processing — shows "Processing..." text and is disabled
     await waitFor(() => {
       expect(chooseStandard).toBeDisabled();
     });
@@ -181,7 +168,6 @@ describe('PricingPage', () => {
     });
     await user.click(chooseStandard);
 
-    // Observable outcome: a toast appears confirming redirect
     expect(
       await screen.findByText(/redirecting to checkout/i),
     ).toBeInTheDocument();
@@ -211,10 +197,6 @@ describe('PricingPage', () => {
     ).toBeInTheDocument();
   });
 
-  // The dev banner's link goes to the tier setter, which only an admin can use.
-  // This package cannot see the viewer's role, so the app supplies the path and
-  // supplies it only to an admin; the link used to be hardcoded, which sent
-  // everyone else to a page that bounces them home.
   describe('dev-mode banner', () => {
     beforeEach(() => {
       setAuth({ signedIn: true });

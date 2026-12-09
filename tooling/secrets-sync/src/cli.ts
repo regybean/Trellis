@@ -1,25 +1,3 @@
-/**
- * The command line the shell scripts drive.
- *
- * `scripts/env-pull.sh` and `scripts/env-push.sh` keep the preamble, the
- * `SECRETS_BACKEND` dispatch, the adapters and the prompts; every decision they
- * used to make in an inline `node -e` string is one of the commands below.
- *
- * Each direction is two steps with the prompt in between:
- *
- *   plan-pull   → write the "here is what differs" blocks the prompts print
- *   apply-pull  → the resulting .env, on stdout, for the shell to install
- *
- *   plan-push   → the same blocks, plus the sensitive-only payload a push may
- *                 send, written where apply-push will read it
- *   apply-push  → the JSON to hand the backend adapter, on stdout
- *
- * Two steps and not three because a launch is not free: tsx has to start and
- * transpile, and a sync covers every file in SECRET_MAP.
- *
- * Files rather than stdin for the inputs, because both plans need two documents
- * and neither should travel in argv, where `ps` can read it.
- */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
@@ -37,21 +15,14 @@ const USAGE = `Usage: secrets-sync <command> [options]
   apply-push  --local <f> --remote <f> [--keep-extra] [--prefer-source]
 `;
 
-/** An operator's mistake — reported as a message, never a stack trace. */
 class UsageError extends Error {}
 
 type Options = Record<string, string | boolean | undefined>;
 
-/** A dotenv file that need not exist yet — an unfilled `.env` is not an error. */
 function readEnv(path: string): EnvRecord {
   return existsSync(path) ? parseEnvFile(readFileSync(path, 'utf8')) : {};
 }
 
-/**
- * A vault payload. An adapter prints `{}` for a secret that does not exist yet
- * and nothing at all for one it could not read, so both mean "nothing there".
- * Values are coerced, because a vault holds JSON and a key may hold a number.
- */
 function readVault(path: string): EnvRecord {
   const raw = existsSync(path) ? readFileSync(path, 'utf8').trim() : '';
   if (!raw) return {};
@@ -72,11 +43,6 @@ function required(options: Options, name: string): string {
   return value;
 }
 
-/**
- * The environment a `.env` should hold. Without an example there is nothing to
- * classify against, so the vault is taken wholesale — the same fallback the
- * shell had, warning included.
- */
 function desiredEnv(examplePath: string, vaultPath: string): EnvRecord {
   const vault = readVault(vaultPath);
   if (!existsSync(examplePath)) {
@@ -91,10 +57,6 @@ function desiredEnv(examplePath: string, vaultPath: string): EnvRecord {
   });
 }
 
-/**
- * The sensitive-only payload, or a hard stop: with no example nothing can be
- * classified, and pushing an unclassified file is how config reaches a vault.
- */
 function pushPayload(examplePath: string, envPath: string): EnvRecord {
   if (!existsSync(examplePath)) {
     throw new UsageError(
@@ -113,14 +75,6 @@ function pushPayload(examplePath: string, envPath: string): EnvRecord {
   return payload;
 }
 
-/**
- * Write the two prompt blocks. Each is its own file so the shell can ask
- * `[ -s ... ]` instead of parsing anything; an empty file means no prompt.
- *
- * `local` names whichever side the human is looking at from the repo — the
- * source when pushing, the destination when pulling — so the captions read the
- * same way in both directions.
- */
 function writePlan(
   options: Options,
   sides: {
@@ -179,7 +133,6 @@ function run(argv: string[]) {
   };
 
   switch (command) {
-    // Pull: the vault-backed environment is the source, the .env the destination.
     case 'plan-pull':
       writePlan(values, {
         source: desiredEnv(
@@ -204,13 +157,11 @@ function run(argv: string[]) {
         ),
       );
       return;
-    // Push: the local file is the source, the vault the destination.
     case 'plan-push': {
       const payload = pushPayload(
         required(values, 'example'),
         required(values, 'env'),
       );
-      // Written for apply-push to read back, so the classification runs once.
       writeFileSync(
         required(values, 'payload-out'),
         `${JSON.stringify(payload, null, 2)}\n`,

@@ -1,15 +1,3 @@
-/**
- * The portability rules, rule by rule.
- *
- * Each is a function of a file's path and its text, so a case here is a string
- * and a verdict — no repo, no disk, and no subprocess. What the CLI test adds
- * on top is the two things only a process shows: that the backlog is reported
- * rather than enforced, and that the count is real.
- *
- * Every offending reference is *built* rather than written as a literal. This
- * file is itself scanned in the real gate run, and a literal fixture would read
- * there as exactly the violation it is a fixture for.
- */
 import { describe, expect, it } from 'vitest';
 
 import type { RepoIo } from '../../../io';
@@ -26,18 +14,14 @@ import {
 
 const ADR_DIR = 'docs/adr';
 
-/** `0001-a-decision.md`, assembled. */
 const adr = (number: number, slug: string) =>
   `${String(number).padStart(4, '0')}-${slug}.md`;
 
-/** `ADR 0001` — the bare citation the first rule rejects. */
 const bareRef = (number: number, prefix = 'ADR ') =>
   `${prefix}${String(number).padStart(4, '0')}`;
 
-/** `#<n>` — the bare issue reference the third rule rejects. */
 const issueRef = (number: number) => `#${number}`;
 
-/** Existence as a predicate over a set of repo-relative paths. */
 const only = (...paths: string[]) => {
   const present = new Set(paths);
   return (rel: string) => present.has(rel);
@@ -89,9 +73,6 @@ describe('a citation carries the path', () => {
   ])(
     'still finds the number when the citation wraps across %s',
     (_where, text) => {
-      // The gap between `ADR` and its number crosses a newline *and* the
-      // leader of the continuation line. Read as two tokens, a citation like
-      // this hid from the rule completely.
       expect(validateAdrNumbers('a.ts', `${text}\n`)).toHaveLength(1);
     },
   );
@@ -110,9 +91,6 @@ describe('a citation carries the path', () => {
     const named = `@acme/env ${bareRef(1)}`;
 
     it('is not qualified by another directory carrying the same number', () => {
-      // The whole point: a file that owns its own 0001 writes that path
-      // nearby, and every other package's 0001 it mentions used to ride in on
-      // it. That reads as clean and means the wrong decision.
       const found = validateAdrNumbers(
         'packages/platform/telemetry/src/register.ts',
         `// See ../${ADR_DIR}/${adr(1, 'ambient-telemetry')}.\n// Reads env (${named}).\n`,
@@ -294,8 +272,6 @@ describe('a distributed document names no app', () => {
   });
 
   it('rejects the apps directory with a name after it', () => {
-    // `apps/` is no longer a token of its own, so this has to be caught by the
-    // name that follows it — which means `/` is a boundary, not a blocker.
     const found = validateRootAdrApps(
       doc,
       'It applies to apps/web first.\n',
@@ -320,9 +296,6 @@ describe('a distributed document names no app', () => {
   });
 
   it('accepts the app-ADR directory, which every consumer has its own of', () => {
-    // Decision 5 of the portability sweep: pointing at where app-layer
-    // decisions live is a convention, not this repo's identity. Citing an ADR
-    // *file* under it is rule 2's business, not this rule's.
     expect(
       validateRootAdrApps(doc, 'Filed under `apps/docs/adr/`.\n', apps, scopes),
     ).toEqual([]);
@@ -340,8 +313,6 @@ describe('a distributed document names no app', () => {
   });
 
   it('reads a hyphenated compound as naming the app inside it', () => {
-    // The false negative the whole widening exists for: `dev-<app>.log` and
-    // `<repo>-<app>` named all four apps while the rule reported nothing.
     expect(
       validateRootAdrApps(
         doc,
@@ -376,13 +347,6 @@ describe('a distributed document names no app', () => {
   });
 });
 
-/**
- * A repo as a bag of files, which is all `RepoIo` ever was.
- *
- * The wiring under test is which rule runs over which file, so these cases go
- * through the whole checker rather than a rule — and still with nothing on disk
- * and no subprocess.
- */
 function repoOf(files: Record<string, string>) {
   const io: RepoIo = {
     tracked: () => Object.keys(files),
@@ -405,7 +369,6 @@ describe('a repo declaring content it never offered anybody', () => {
     return declared;
   };
 
-  /** The declarer's own package, breaking rules 1, 2 and 3 once each. */
   const repo = () =>
     repoOf({
       'package.json': '{ "name": "fixture" }\n',

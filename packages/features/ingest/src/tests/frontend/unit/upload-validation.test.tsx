@@ -5,7 +5,6 @@ import {
   validateFiles,
 } from '../../../lib/upload-validation';
 
-// A File whose reported size we can control without allocating bytes.
 const fileOf = (name: string, size = 1, type = '') => {
   const file = new File(['x'], name, { type });
   Object.defineProperty(file, 'size', { value: size });

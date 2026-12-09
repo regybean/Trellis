@@ -1,13 +1,3 @@
-/**
- * useRateLimitAdmin — integration/hooks.
- *
- * The hook's contract: read a user's rate-limit status + Subscription, and
- * expose three Redis-manipulating actions (reset / maxOut / override) that each
- * run an `onDone` callback on success and flip their own isPending/isSuccess.
- * Drive the real hook through a real QueryClient with the network faked at the
- * HTTP boundary (MSW). Assert returned query data + action state + that onDone
- * fired — never spy on the mutations.
- */
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { TRPCError } from '@trpc/server';
 import { setupServer } from 'msw/node';

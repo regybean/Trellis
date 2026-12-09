@@ -1,12 +1,3 @@
-/**
- * The undeclared-import rule, asserted as what it is: a specifier reader, a
- * manifest reader, and a comparison between them.
- *
- * The cases worth spelling out are the ones the rule is *deliberately* quiet
- * about — a devDependency satisfying a runtime import, a workspace edge left to
- * `turbo boundaries` — because a later reader looking at a passing check has no
- * other way to tell silence from a gap.
- */
 import { describe, expect, it } from 'vitest';
 
 import {

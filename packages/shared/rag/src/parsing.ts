@@ -1,7 +1,5 @@
 import { convert } from 'officeparser';
 
-// Plain-text files need no parsing; office formats (.pdf/.docx/.xlsx/.pptx) go
-// through officeparser, which auto-detects the format from the buffer.
 export async function extractText(file: File) {
   const buffer = Buffer.from(await file.arrayBuffer());
 

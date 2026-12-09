@@ -6,12 +6,6 @@ import { describe, expect, it } from 'vitest';
 import type { SignInCredentials } from '../../../../index';
 import { SignInForm } from '../../../../index';
 
-// `SignInForm` is presentational: validation, the in-flight state and the
-// rejection message are its whole contract, and all three are observable in the
-// DOM. The caller's handler is exercised through a harness that renders what it
-// received, so nothing here asserts a mock call count.
-
-/** A caller whose provider call always succeeds. */
 function Harness({
   onSubmit,
 }: {
@@ -39,11 +33,6 @@ function Harness({
   );
 }
 
-/**
- * A submit the test drives by hand: it stays in flight until `settlePending`
- * releases it, which is what makes both the in-flight and the returned-to-rest
- * assertions deterministic without a timer.
- */
 const pendingSubmits: ((message: string | null) => void)[] = [];
 const neverSettles = () =>
   new Promise<string | null>((resolve) => {
@@ -66,7 +55,6 @@ describe('SignInForm', () => {
     const email = screen.getByLabelText('Email');
 
     expect(email).toBeInvalid();
-    // The message is linked to the field, not just announced by its role.
     expect(email).toHaveAccessibleDescription('Enter a valid email address');
     expect(message).toBeInTheDocument();
     expect(screen.queryByTestId('submitted')).not.toBeInTheDocument();
@@ -112,7 +100,6 @@ describe('SignInForm', () => {
       screen.queryByRole('button', { name: 'Sign in' }),
     ).not.toBeInTheDocument();
 
-    // And it comes back: a settled attempt must not leave the control stuck.
     settlePending(null);
     expect(
       await screen.findByRole('button', { name: 'Sign in' }),
@@ -137,8 +124,6 @@ describe('SignInForm', () => {
 
   it('clears a previous rejection when the next attempt starts', async () => {
     const user = userEvent.setup();
-    // Rejects the first attempt, then hangs — so the message must be gone
-    // because the form cleared it, not because a success replaced it.
     let attempts = 0;
     const onSubmit = () => {
       attempts += 1;

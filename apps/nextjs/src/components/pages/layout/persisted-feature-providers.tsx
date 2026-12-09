@@ -10,12 +10,6 @@ import {
 import { useAuthStatus, useClearCacheOnLogout } from '@acme/hooks';
 import { clearIngestPersistedCache, IngestTRPCProvider } from '@acme/ingest';
 
-/**
- * Every persisted store this app mounts. Module-level so its identity is stable
- * across renders (it feeds an effect's deps), and one function rather than three
- * because the logout clear runs once for the whole app now — see
- * `ClearCacheOnLogout`.
- */
 const clearPersistedStores = async () => {
   await Promise.all([
     clearChatPersistedCache(),
@@ -24,22 +18,7 @@ const clearPersistedStores = async () => {
   ]);
 };
 
-/**
- * App adapter for the offline-read persistence seam (@acme/hooks ADR 0001). The app — not the
- * feature — owns auth: it passes the signed-in user's id as `scopeKey` to the
- * chat + feedback + ingest providers. The id is *server-resolved* (`auth.api.getSession`
- * in the root layout) so it's present on the very first render, before each
- * feature builds its persister — a client-side session read would resolve too
- * late and the feature would attach none. `scopeKey` scopes each user's cache and
- * makes a different user or a new deploy discard the prior snapshot (buster =
- * appVersion + scopeKey). Signed out ⇒ `scopeKey` undefined ⇒ network-only,
- * exactly as before. Features stay auth-agnostic (no auth-provider import): the id
- * arrives as a plain string.
- *
- * These providers nest but no longer stack QueryClients — there is one, mounted
- * above them in the root layout (ADR 0036) — so the nesting is now just tRPC
- * context, and their order carries no meaning.
- */
+// @acme/hooks ADR 0001
 export function PersistedFeatureProviders({
   scopeKey,
   children,
@@ -59,16 +38,7 @@ export function PersistedFeatureProviders({
   );
 }
 
-/**
- * Reads the app-owned auth transition and hands it to the substrate's
- * `useClearCacheOnLogout` (in `@acme/hooks`, framework- and auth-agnostic).
- *
- * Rendered **once**, not once per feature provider. The hook pairs
- * `queryClient.clear()` with the store clear, and with a single app-owned client
- * that `clear()` already empties every feature (ADR 0036) — three renders would
- * have wiped the same cache three times. So the store clear is composed to match
- * its scope: all three of this app's persisted stores, in one call.
- */
+// ADR 0036
 function ClearCacheOnLogout() {
   const { isSignedIn } = useAuthStatus();
   useClearCacheOnLogout(isSignedIn, clearPersistedStores);

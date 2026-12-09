@@ -14,7 +14,6 @@ interface SubscriptionCancellationProps {
   currentPeriodEnd?: number | null;
 }
 
-// Format the cancellation date
 const formatCancellationDate = (timestamp: number | null) => {
   if (!timestamp) return 'the end of your billing period';
   return new Date(timestamp * 1000).toLocaleDateString('en-GB', {
@@ -32,11 +31,9 @@ export function SubscriptionCancellation({
 }: SubscriptionCancellationProps) {
   const { openBillingPortal, isPending } = useCheckout();
 
-  // Cancel and reactivate both route through the Stripe billing portal.
   const hasActiveSubscription =
     subscriptionType && subscriptionType !== 'Basic';
 
-  // Don't show the component if user doesn't have an active subscription
   if (!hasActiveSubscription) {
     return null;
   }

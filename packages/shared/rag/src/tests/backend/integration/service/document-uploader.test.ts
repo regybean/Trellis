@@ -1,21 +1,3 @@
-/**
- * Document uploader — service (integration) test.
- *
- * Cross-upload deduplication is a `vector_id` overwrite that only happens inside
- * Postgres, so this runs the real `uploadDoc` against the test vector database;
- * only the embed model is faked (see setup). The pure seams it composes
- * (`deriveChunkId`, `dedupeChunks`) are covered in `tests/backend/unit`.
- *
- * Every upload now needs a destination Data Source, and a real one: `uploadDoc`
- * re-asserts ownership immediately before the upsert, so an invented id gets
- * nothing written. Sources are seeded through `createDataSource` — never a raw
- * insert — because a fixture with more power than production can lie in both
- * directions.
- *
- * Retrieval exclusion is NOT asserted here. That claim needs its own fixture
- * shape and lives in `retrieval-scope.test.ts`.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createDataSource, deleteDataSource } from '../../../../data-source';
@@ -106,7 +88,6 @@ describe('uploadDoc (integration)', () => {
         },
       );
 
-      // parsing precedes embedding, and uploadDoc emits only those two stages.
       expect(stages).toEqual(['parsing', 'embedding']);
     });
 
@@ -127,7 +108,6 @@ describe('uploadDoc (integration)', () => {
         ),
       ).rejects.toBeInstanceOf(DocumentParseError);
 
-      // It reached parsing but threw before embedding.
       expect(stages).toEqual(['parsing']);
     });
   });
@@ -201,11 +181,6 @@ describe('uploadDoc (integration)', () => {
     });
 
     it('gives the same file in two Sources two distinct chunk id sets', async () => {
-      // Document identity is (owner_id, data_source_id, file_name), so this
-      // embeds twice. That is the intended reading of "the same file in two
-      // Sources is two Documents", and an honest doubling of cost — the
-      // rejected alternative, one chunk set co-owned by several Sources, turns
-      // delete into an array mutation over co-owned rows.
       const ownerId = newOwner();
       const first = await newSource(ownerId, 'First');
       const second = await newSource(ownerId, 'Second');
@@ -234,10 +209,6 @@ describe('uploadDoc (integration)', () => {
 
   describe('the destination, re-checked at upsert time', () => {
     it('throws for a Source deleted mid-flight, and writes nothing', async () => {
-      // Not a race, and there is no interleaving to arrange: the assert runs at
-      // use rather than at the edge, so delete, then call, then assert. The
-      // negative matters more than the throw — a silent unstamped upsert would
-      // cost money, appear nowhere and be deletable by nothing.
       const ownerId = newOwner();
       const source = await newSource(ownerId, 'Going away');
       await deleteDataSource({ ownerId, id: source.id });

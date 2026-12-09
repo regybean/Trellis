@@ -27,7 +27,5 @@
  * vanish from the client bundle.
  */
 export function readEnv(key: string) {
-  // The index access is by a literal authored in a slice's `runtimeEnv`, never
-  // user input — reading a variable by name is the whole job.
   return typeof process === 'undefined' ? undefined : process.env[key];
 }

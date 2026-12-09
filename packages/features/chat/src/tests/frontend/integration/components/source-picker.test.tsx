@@ -1,28 +1,3 @@
-/**
- * The composer Source picker and "Sources included" — integration/components.
- *
- * Renders the REAL `<ChatAssistant>` driving the REAL `useSourceSelection`,
- * network faked at the HTTP boundary. No `vi.mock` of the hook or the tRPC
- * client.
- *
- * **Why this file must exist.** Wrong names here leak nothing — the retrieval
- * filter is server-built and would exclude an unowned Source however this
- * renders. What breaks instead is the user's belief about what their question
- * was exposed to, and that belief becomes false *and unverifiable*: there is no
- * other surface they can check it against. So the load-bearing assertions are
- * the two that pin where a name came from:
- *
- * 1. The disclosure renders the name from the per-Message RECEIPT even when
- *    `dataSources.list` offers a different one for the same id. That is
- *    invariant 11 made observable — the list is persisted, so a disclosure
- *    reading names from it could assert a scope off a day-old snapshot.
- * 2. It renders with `dataSources.list` never resolving at all, which is the
- *    cold open the receipt exists to survive.
- *
- * Everything else here is ordinary interaction cover for a control with two
- * jobs on one button (hover reads, click edits), where the failure mode is the
- * two jobs collapsing into one.
- */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http } from 'msw';
@@ -61,7 +36,6 @@ const WORK = '11111111-1111-4111-8111-111111111111';
 const TAX = '22222222-2222-4222-8222-222222222222';
 const ASSISTANT_MESSAGE = 'assistant-message-1';
 
-// ── Fixtures ─────────────────────────────────────────────────────────────────
 const source = (id: string, name: string): SelectDataSource => ({
   id,
   ownerId: 'user_test',
@@ -80,9 +54,6 @@ const receipt = (
   sources: { id: string; name: string }[],
 ): MessageSources => ({ messageId, sources });
 
-// A settled exchange: the assistant Message carries a persisted id, which is
-// what makes it eligible for a footer row at all
-// (../../../../../docs/adr/0007-message-actions-render-slot.md).
 const transcript = (): Message[] => [
   {
     id: 'user-message-1',
@@ -100,10 +71,6 @@ const transcript = (): Message[] => [
   },
 ];
 
-/**
- * Every read a `<ChatAssistant>` mount makes, with the Source reads left to the
- * caller — they are what each case is about.
- */
 const baseHandlers = () => [
   trpcMsw.chat.get.query(() => transcript()),
   trpcMsw.chat.inflightTurn.query(() => ({ turnId: null })),
@@ -133,13 +100,8 @@ afterAll(() => server.close());
 const mount = () =>
   renderWithProviders(<ChatAssistant sessionId={SESSION_ID} />);
 
-// ── "Sources included" ───────────────────────────────────────────────────────
 describe('"Sources included" reads the per-Message receipt', () => {
   it('renders the receipt’s names, not the ones the Source list offers', async () => {
-    // The same two ids, under DIFFERENT names in the list — the shape a rename
-    // produces, and what a persisted snapshot can look like generally. The
-    // receipt is the one read that still states what the Turn was actually
-    // scoped to, under the name it had then.
     server.use(
       ...baseHandlers(),
       ...sourceHandlers({
@@ -156,9 +118,6 @@ describe('"Sources included" reads the per-Message receipt', () => {
 
     await user.click(trigger);
 
-    // Set equality over the rendered list, not "contains Work notes": a
-    // contains-assertion passes just as happily against a list that also
-    // rendered a name from the wrong source of truth.
     const list = screen.getByTestId('message-sources-list');
     expect(
       within(list)
@@ -166,7 +125,6 @@ describe('"Sources included" reads the per-Message receipt', () => {
         .map((item) => item.textContent),
     ).toEqual(['Work notes', 'Tax']);
 
-    // And the names the list offered appear nowhere in the disclosure.
     expect(within(list).queryByText('Renamed since')).toBeNull();
   });
 
@@ -176,8 +134,6 @@ describe('"Sources included" reads the per-Message receipt', () => {
       trpcMsw.chat.dataSources.records.query(() => [
         receipt(ASSISTANT_MESSAGE, [WORK_PICK]),
       ]),
-      // Both list-shaped reads hang for the life of the test. If the disclosure
-      // needed either of them it could only render a spinner or nothing.
       http.get(/chat\.dataSources\.list/, () => delay('infinite')),
       http.get(/chat\.dataSources\.documentCounts/, () => delay('infinite')),
     );
@@ -203,10 +159,6 @@ describe('"Sources included" reads the per-Message receipt', () => {
 
     mount();
 
-    // The empty receipt is a first-class value for STICKINESS, not a transcript
-    // disclosure: an empty-scope Turn answers ungrounded and unexplained, with
-    // the composer's amber pip as the signal before sending. A "0 sources
-    // included" line here would be the wrong place to raise it.
     await waitFor(() =>
       expect(screen.getByTestId('bot-message')).toBeInTheDocument(),
     );
@@ -221,23 +173,15 @@ describe('"Sources included" reads the per-Message receipt', () => {
 
     const trigger = await screen.findByTestId('message-sources-trigger');
 
-    // Hover alone must not expand — hover reveals the trigger, click opens it.
     await user.hover(trigger);
     expect(screen.queryByTestId('message-sources-list')).toBeNull();
 
     await user.click(trigger);
     expect(screen.getByTestId('message-sources-list')).toBeInTheDocument();
 
-    // Moving the pointer away must not collapse it, or the list vanishes
-    // mid-read. This is why `isExpanded` drops the hover-reveal classes rather
-    // than the list being a hover affordance.
     await user.unhover(trigger);
     expect(screen.getByTestId('message-sources-list')).toBeInTheDocument();
 
-    // jsdom runs no layout, so the avatar-slide this guards against cannot be
-    // measured — the class contract IS the fix, and it is what is asserted, on
-    // the avatar-and-bubble column specifically. Centred, expanding the list
-    // re-centres that column and visibly slides the avatar down.
     const column = screen
       .getByTestId(`message-${ASSISTANT_MESSAGE}`)
       .querySelector(String.raw`.max-w-\[80\%\]`);
@@ -251,10 +195,7 @@ describe('"Sources included" reads the per-Message receipt', () => {
     renderWithProviders(
       <ChatAssistant
         sessionId={SESSION_ID}
-        // A stub, never `@acme/feedback` — a test reaching for the real
-        // component would reintroduce the features→features dependency the
-        // render slot exists to avoid
-        // (../../../../../docs/adr/0007-message-actions-render-slot.md).
+        // See ../../../../../docs/adr/0007-message-actions-render-slot.md
         renderMessageActions={() => (
           <button type="button" data-testid="stub-action">
             Helpful
@@ -266,8 +207,6 @@ describe('"Sources included" reads the per-Message receipt', () => {
     const trigger = await screen.findByTestId('message-sources-trigger');
     const action = screen.getByTestId('stub-action');
 
-    // They share one row beneath the bubble and do not compete: the actions are
-    // always visible, the trigger is hover-revealed via the row's `group`.
     expect(action.parentElement).toBe(trigger.parentElement?.parentElement);
     expect(action.className).not.toContain('opacity-0');
     expect(trigger.className).toContain('opacity-0');
@@ -275,7 +214,6 @@ describe('"Sources included" reads the per-Message receipt', () => {
   });
 });
 
-// ── The composer button ──────────────────────────────────────────────────────
 describe('the composer Source button', () => {
   it('lists the selected names in a tooltip without opening the panel', async () => {
     server.use(...baseHandlers(), ...sourceHandlers());
@@ -283,8 +221,6 @@ describe('the composer Source button', () => {
 
     mount();
 
-    // The selection restores from the latest receipt, so both Sources are
-    // ticked before anything is clicked.
     const button = await screen.findByTestId('source-picker-button');
     await user.hover(button);
 
@@ -294,8 +230,6 @@ describe('the composer Source button', () => {
     expect(tooltip).toHaveTextContent('Tax');
     expect(tooltip).toHaveTextContent('Click to edit');
 
-    // Reading the scope must never cost a panel open — that split is the whole
-    // reason the tooltip exists beside a click target.
     expect(screen.queryByTestId('source-panel')).toBeNull();
   });
 
@@ -309,18 +243,12 @@ describe('the composer Source button', () => {
       expect(screen.queryByTestId('source-empty-pip')).toBeNull(),
     );
 
-    // No count on the button: `n of M selected` belongs in the panel header,
-    // and a composer control that grows a badge per state is the chip rail this
-    // design rejected.
     expect(button).not.toHaveTextContent(/\d/);
   });
 
   it('marks an empty scope in amber, in the tooltip and the panel header', async () => {
     server.use(
       ...baseHandlers(),
-      // A settled Turn that recorded nothing — so the sticky selection restores
-      // as empty, which is both the default and the state that means "retrieve
-      // nothing".
       ...sourceHandlers({ records: [receipt(ASSISTANT_MESSAGE, [])] }),
     );
     const user = userEvent.setup();
@@ -344,7 +272,6 @@ describe('the composer Source button', () => {
   });
 });
 
-// ── The panel ────────────────────────────────────────────────────────────────
 describe('the Source panel', () => {
   it('opens on click with a row and count per Source, and the header count', async () => {
     server.use(
@@ -400,9 +327,6 @@ describe('the Source panel', () => {
 
     await user.click(within(panel).getByRole('button', { name: 'Clear' }));
 
-    // Clearing has to carry forward as a CHOICE, which is why it lands as the
-    // empty set rather than "untouched" — the pip is the observable proof it
-    // did not snap back to the receipt.
     expect(within(panel).getByTestId('source-panel-scope')).toHaveTextContent(
       'No sources selected',
     );
@@ -429,8 +353,6 @@ describe('the Source panel', () => {
     expect(within(panel).queryByText('Work notes')).toBeNull();
     expect(within(panel).getByText('Tax')).toBeInTheDocument();
 
-    // The filter hides rows; it does not untick them. `Work notes` is still in
-    // the scope the next message will carry.
     expect(within(panel).getByTestId('source-panel-scope')).toHaveTextContent(
       '1 of 2 selected',
     );
@@ -440,9 +362,6 @@ describe('the Source panel', () => {
     server.use(
       ...baseHandlers(),
       ...sourceHandlers({ records: [receipt(ASSISTANT_MESSAGE, [WORK_PICK])] }),
-      // The send never resolves, so the Turn stays in flight for the whole
-      // case. Letting it settle would make this a race against the reducer
-      // walking back to idle, which is what the panel's note is NOT about.
       http.post(/chat\.send/, () => delay('infinite')),
     );
     const user = userEvent.setup();
@@ -464,9 +383,6 @@ describe('the Source panel', () => {
       ).toBeInTheDocument(),
     );
 
-    // No lock. The user is reading a streaming answer and deciding what the
-    // NEXT question should see, which is exactly when they want to change it —
-    // so every row stays live and the tick takes effect.
     const tax = within(panel).getByRole('checkbox', { name: /Tax/ });
     expect(tax).toBeEnabled();
     await user.click(tax);
@@ -493,23 +409,14 @@ describe('the Source panel', () => {
       ).toBeInTheDocument(),
     );
 
-    // A link to the app's route, not an upload control: upload belongs to
-    // `@acme/ingest`, and chat naming a sibling feature's component would be
-    // the features→features edge the slice contract prevents.
     expect(
       within(panel).getByRole('link', { name: 'Upload documents' }),
     ).toHaveAttribute('href', '/documents');
 
-    // Nothing to pick, so the picking half is absent rather than an empty list
-    // with a filter above it.
     expect(within(panel).queryByTestId('source-filter')).toBeNull();
   });
 
   it('ticks a Source created inline from the panel', async () => {
-    // The create lands in the same store `list` reads, so the invalidation the
-    // mutation fires brings the new row back. Without that the reconciliation
-    // would correctly untick it again — a Source the list does not report is
-    // not one the user owns, which is the behaviour the hook test pins.
     const stored = [WORK_SOURCE];
     server.use(
       ...baseHandlers(),
@@ -536,9 +443,6 @@ describe('the Source panel', () => {
     await user.type(within(panel).getByTestId('source-create-input'), 'Tax');
     await user.keyboard('{Enter}');
 
-    // Ticked on arrival: the user opened the panel to change what the next
-    // message is grounded in, so a Source landing unticked is a second click
-    // for the thing they already asked for.
     await waitFor(() =>
       expect(within(panel).getByTestId('source-panel-scope')).toHaveTextContent(
         '1 of 2 selected',

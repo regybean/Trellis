@@ -9,13 +9,6 @@ import {
 } from '@tanstack/react-query';
 import SuperJSON from 'superjson';
 
-// The app's single `QueryClient`. Every feature's queries live in it,
-// namespaced by tRPC's `keyPrefix`, so `useQuery` has exactly one client to
-// resolve to and a hook can never bind to the wrong one. Feature-specific cache
-// policy — persister, `gcTime`, `staleTime` — is declared per query
-// (`usePersistedQueryOptions`), not here: this client is deliberately ignorant
-// of which features an app mounts.
-
 /**
  * Build an app's `QueryClient`. The only defaults it carries are transport-level
  * and true for every feature:

@@ -1,24 +1,8 @@
-/**
- * Reading the workspace: which directories hold packages, and what is in them.
- *
- * Every repo script needs the same two answers and each used to compute them
- * itself. The directory list in particular was four hardcoded copies with three
- * different contents, two of them naming `packages/compositions` — a directory
- * that was removed and is in neither `pnpm-workspace.yaml` nor on disk.
- * Deriving the list from the workspace file removes that class of drift by
- * construction: the config is the only place the answer exists.
- *
- * The walk reads each manifest once and hands it back with the package, so a
- * caller that wants `scripts`, `exports` or `acme` does not re-read the file —
- * and no caller walks the tree more than once.
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** The workspace file every derivation here starts from. */
 export const WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
-/** A workspace package, as found on disk. */
 export interface WorkspacePackage {
   /**
    * The manifest's `name`, or `rel` when it declares none. Every consumer
@@ -63,9 +47,9 @@ export function parseWorkspaceGlobs(
 
   const globs: string[] = [];
   for (const line of lines.slice(start + 1)) {
-    if (/^\s*(#.*)?$/.test(line)) continue; // blank line or comment
+    if (/^\s*(#.*)?$/.test(line)) continue;
     const item = /^\s+-\s+(.+?)\s*$/.exec(line);
-    if (!item?.[1]) break; // the next top-level key ends the sequence
+    if (!item?.[1]) break;
     globs.push(item[1].replace(/^["']|["']$/g, ''));
   }
 
@@ -73,23 +57,8 @@ export function parseWorkspaceGlobs(
   return globs;
 }
 
-/**
- * The directory a workspace glob covers — `packages/shared/*` is
- * `packages/shared`. A glob with no wildcard is its own directory.
- */
 const globDir = (glob: string) => glob.replace(/\/[^/]*\*.*$/, '');
 
-/**
- * Whether a glob excludes rather than includes. pnpm reads a leading `!` as
- * "not a package, whatever an earlier glob matched" — `apps/docs` holds the
- * app-layer ADRs and no manifest, so `apps/*` has to be told to skip it.
- *
- * The exclusions are dropped rather than subtracted, because the walk below
- * already skips a directory with no manifest: an excluded directory is one
- * nothing should have called a package, not one to remove after the fact. What
- * the filter prevents is `!apps/docs` being read as a *directory that holds*
- * packages, which is what it would become on its way through `globDir`.
- */
 const isExclusion = (glob: string) => glob.startsWith('!');
 
 /**
@@ -177,7 +146,7 @@ export function workspacePackagesIn(
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);
   } catch {
-    return []; // a directory the workspace names but disk does not have
+    return [];
   }
   return entries
     .map((entry) => readPackage(root, path.join(layerDir, entry)))

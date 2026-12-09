@@ -1,31 +1,6 @@
 import { index, pgSchema } from 'drizzle-orm/pg-core';
 
-/**
- * Better Auth's four core tables, hand-authored as Drizzle tables.
- *
- * **Why a dedicated `auth` schema, not the per-app one.** Every other app-owned
- * table lives under `pgSchema(NEXT_PUBLIC_WEBAPP)` so the four apps sharing one
- * Postgres can't see each other's rows. Identity is the deliberate exception: a
- * person signing in to two of them is the same person, and a per-app identity
- * store would mean four rows, four password hashes and four sessions for one
- * human. The schema name is therefore a constant, not derived from
- * `NEXT_PUBLIC_WEBAPP`. See
- * [ADR 0002](../../docs/adr/0002-auth-tables-in-a-dedicated-schema.md).
- *
- * **Why hand-authored.** `@better-auth/cli generate` can emit `pgSchema()` (its
- * drizzle adapter takes a `schemaName`), but wiring a codegen step for four
- * small tables buys nothing this file doesn't already give — and the generated
- * output would still need editing to match repo conventions (timestamptz, the
- * `auth*` export names below). The backend suite is what proves the adapter
- * resolves these cross-schema tables at runtime.
- *
- * **The contract with Better Auth is the property names, not the columns.** The
- * Drizzle adapter looks tables up as `schema[model][field]` where `field` is
- * Better Auth's field name — camelCase by default (`emailVerified`, `userId`).
- * So the *property* keys below are fixed by Better Auth; the SQL column names
- * are ours (snake_case, matching what the CLI would emit). Renaming a property
- * key breaks auth at runtime, not at compile time.
- */
+// See ../../docs/adr/0002-auth-tables-in-a-dedicated-schema.md
 export const authSchema = pgSchema('auth');
 
 /**
@@ -40,10 +15,6 @@ export const authUser = authSchema.table('user', (t) => ({
   email: t.text('email').notNull().unique(),
   emailVerified: t.boolean('email_verified').notNull().default(false),
   image: t.text('image'),
-  // timestamptz throughout (the repo convention, and what `@acme/feedback`
-  // already uses) rather than the CLI's naive `timestamp`: Better Auth compares
-  // `expiresAt` against `Date.now()` in JS, and a naive column makes that
-  // comparison depend on the server's local offset.
   createdAt: t
     .timestamp('created_at', { withTimezone: true })
     .notNull()
@@ -58,12 +29,7 @@ export const authUser = authSchema.table('user', (t) => ({
   banExpires: t.timestamp('ban_expires', { withTimezone: true }),
 }));
 
-/**
- * Sessions are rows, not stateless cookies
- * ([ADR 0001](../../docs/adr/0001-self-hosted-better-auth.md)). `token` is the
- * opaque value the session cookie carries; deleting the row revokes the session
- * on the next request. `impersonatedBy` is the admin plugin's.
- */
+// See ../../docs/adr/0001-self-hosted-better-auth.md
 export const authSession = authSchema.table('session', (t) => ({
   id: t.text('id').primaryKey(),
   expiresAt: t.timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -85,12 +51,6 @@ export const authSession = authSchema.table('session', (t) => ({
   impersonatedBy: t.text('impersonated_by'),
 }));
 
-/**
- * One row per credential or social account linked to a user. Email/password
- * sign-up writes a single row with `providerId: 'credential'` and the scrypt
- * hash in `password`; the OAuth columns stay null until a social provider is
- * added.
- */
 export const authAccount = authSchema.table(
   'account',
   (t) => ({
@@ -121,14 +81,9 @@ export const authAccount = authSchema.table(
       .notNull()
       .defaultNow(),
   }),
-  (t) => [
-    // Better Auth declares this index itself (core `account.userId`); it is
-    // reproduced here because push manages the DDL, not Better Auth's migrator.
-    index('account_user_id_idx').on(t.userId),
-  ],
+  (t) => [index('account_user_id_idx').on(t.userId)],
 );
 
-/** Short-lived tokens: email verification, password reset. */
 export const authVerification = authSchema.table('verification', (t) => ({
   id: t.text('id').primaryKey(),
   identifier: t.text('identifier').notNull(),

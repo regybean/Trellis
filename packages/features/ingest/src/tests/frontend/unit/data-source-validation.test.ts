@@ -1,11 +1,3 @@
-/**
- * data-source-validation — unit.
- *
- * Pure rules, no React and no mocks. The collision check is the one that
- * matters: it has to fold exactly the way rag's unique index folds, or the
- * client waves through a name the server then rejects — or worse, the client
- * absorbs a name into an existing Source the user never picked.
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -65,8 +57,6 @@ describe('dataSourceNameSchema', () => {
   });
 
   it('rejects a collision with the message quoting the name they HAVE', () => {
-    // Not the one they typed: the user has to recognise the Source they would
-    // otherwise have landed their documents in.
     expect(schema.safeParse(' work NOTES ').error?.issues[0]?.message).toBe(
       'You already have a data source called "Work notes".',
     );
