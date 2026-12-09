@@ -1,0 +1,5 @@
+interface:
+  display_name: "Why"
+  short_description: "Cited rationale for a decision"
+policy:
+  allow_implicit_invocation: false

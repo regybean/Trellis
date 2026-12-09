@@ -20,10 +20,10 @@ catalog:
   "@dnd-kit/core": ^6.3.1
   "@eslint/js": ^9.39.1
   "@kubiks/otel-drizzle": ^2.1.0
-  "@mastra/core": ^1.42.0
-  "@mastra/memory": ^1.20.3
-  "@mastra/pg": ^1.13.0
-  "@mastra/rag": ^2.2.1
+  "@mastra/core": ^1.88.0 # schema-compat >=1.4 drops the zod 3 copy (GHSA-mrhx-c7xc-m3w5)
+  "@mastra/memory": ^1.43.0
+  "@mastra/pg": ^1.40.0
+  "@mastra/rag": ^2.8.3
   "@opentelemetry/api": ^1.9.0
   # otel bumped as one release train: the 0.75+ auto-instrumentations-node and
   # 0.217+ sdk-node clear GHSA-q7rr-3cgh-j5r3 (+ transitive exporter-prometheus)
@@ -63,7 +63,7 @@ catalog:
   "@types/node": ^22.18.12
   "@vitejs/plugin-react": ^5.1.1
   ai: ^6.0.204
-  better-auth: ^1.7.1
+  better-auth: ^1.7.7 # GHSA-965c-763c-88jm, GHSA-r4xp-prcw-77qf (critical) patched >=1.7.7
   bullmq: ^5.80.0
   clsx: ^2.1.1
   drizzle-orm: ^0.45.2 # GHSA-gpj5-g38j-94v9 (SQL injection) patched >=0.45.2
@@ -73,15 +73,15 @@ catalog:
   framer-motion: ^12.23.22
   idb-keyval: ^6.2.5
   jsdom: 27.1.0
-  knip: ^6.32.3
+  knip: ^6.55.0 # drops its pinned zod (GHSA-mrhx-c7xc-m3w5)
   lefthook: ^1.11.0
   lucide-react: ^0.475.0
-  mastra: ^1.13.0
+  mastra: 1.13.0 # CLI only; 1.14+ pulls e2b>tar@7 (GHSA-343g-5v7x-x325 +20, no fix on 7.x). Peers @mastra/core <2.
   msw: ^2.11.5
   msw-trpc: ^2.0.1
   # Two unauthenticated-RCE criticals (windows-hosted servers, and the image
   # optimizer on AVIF input) are only patched on the 15.5.24 backport line.
-  next: ^15.5.24 # GHSA-{p293-qw3h-jr36,2xp9-vwfh-vxw4,m99w-x7hq-7vfj,…} patched >=15.5.24
+  next: ^15.5.28 # GHSA-{p293-qw3h-jr36,2xp9-vwfh-vxw4,m99w-x7hq-7vfj,2464-fhr4-w9xw,p3m5-59mp-jv5r,…} patched >=15.5.28
   next-themes: ^0.4.6
   officeparser: ^7.5.1
   p-limit: 7.2.0
@@ -101,9 +101,9 @@ catalog:
   turbo: ^2.7.5
   typescript: ^5.9.3
   uuid: ^13.0.0
-  vite: ^7.0.0
+  vite: ^7.3.7 # GHSA-587h-7wmj-h5pm patched >=7.3.7
   vitest: ^4.1.10 # GHSA-5xrq-8626-4rwp (critical) patched >=4.1.0
-  zod: ^4.1.12
+  zod: ^4.6.6 # GHSA-mrhx-c7xc-m3w5 patched >=4.6.6
 
 catalogMode: strict
 
@@ -163,7 +163,7 @@ overrides:
   # 6.x line, which keeps this override a within-major bump rather than a
   # cross-major force onto a parent expecting 5.x.
   pdfjs-dist: ">=6.2.108" # GHSA-hq66-cqwq-w95j (rag>officeparser)
-  shell-quote: ">=1.9.0" # GHSA-395f-4hp3-45gv (mastra CLI)
+  shell-quote: ">=1.11.0" # GHSA-395f-4hp3-45gv, GHSA-pqg4-j6r4-53mv (critical; mastra CLI)
   # @xmldom/xmldom: one line in tree (0.9.x, under rag>officeparser). Eleven highs
   # — injection through createElement/setAttribute/PI targets/DocType names, plus
   # quadratic parsing, attribute dedup and memory blowups on malformed input — all
@@ -178,8 +178,8 @@ overrides:
   # advisories were published after an earlier sweep drove the high/critical
   # count to zero.
   browserslist: ">=4.28.7" # GHSA-c83g-rgw3-j3cx, GHSA-73wf-gq98-2v4g
-  sharp: ">=0.35.4" # GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c (next optional dep)
-  undici: ">=8.10.2" # GHSA-vxpw-j846-p89q +chain, GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3 (testcontainers, test-only)
+  sharp: ">=0.35.5" # GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w (next optional dep)
+  undici: ">=8.12.2" # GHSA-vxpw-j846-p89q +chain, GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-{2m5v-pch6-74hx,4w7w-5xrc-9h26,qrxm-fqhp-jwvm,xjj6-f33q-929c} (testcontainers, test-only)
   # postcss forced tree-wide: next pins 8.4.31 and the apps declare 8.5.6.
   postcss: ">=8.5.18" # GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849
   # nanoid: only the 3.x line is in tree (under postcss). Range-selected so a
@@ -220,6 +220,17 @@ overrides:
   # patch up on each line — hence the selector floors moving together.
   "js-yaml@>=3.0.0 <3.15.2": "3.15.2" # GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh
   "js-yaml@>=4.0.0 <4.3.2": "4.3.2" # GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh
+  "@modelcontextprotocol/sdk": ">=1.32.0 <2" # GHSA-{f897-62hf-6gxq,6qxp-vccf-f47h,22jm-h49p-29qw,46jr-4wx8-v453} (@mastra/core)
+  "body-parser@>=2.0.0 <2.4.0": "2.4.0" # GHSA-27r3-jxmh-p828 (@a2a-js/sdk>express, 2.x line)
+  cross-spawn: ">=7.1.1 <8" # GHSA-{ghv9-86vm-4v8m,w3gc-668g-rf8f,m6qr-m48x-3xhh} (critical; dotenv-cli)
+  systeminformation: ">=5.33.16 <6" # GHSA-3f7j-7jwc-fxfj (otel host-metrics)
+  "ws@>=8.0.0 <8.23.0": "8.23.1" # GHSA-37g9-w4hg-h9qr (jsdom, test-only)
+  # One TanStack Start/Router line tree-wide, apps and better-auth's optional
+  # start integration alike. 1.168.61 is the last Start on vite 7 (1.169+ peers
+  # vite >=8) and carries GHSA-qx66-fv34-fjm8 (critical); router matches its pin.
+  "@tanstack/react-start": 1.168.61
+  "@tanstack/react-router": 1.170.42
+  "zod@>=4.0.0 <4.6.6": "4.6.7" # GHSA-mrhx-c7xc-m3w5 (eslint-plugin-react-hooks lock leftover)
 
 # Audit allowlist (docs/adr/0027-dependency-audit-gate-and-suppression-policy.md)
 # — last resort: no compatible reachable patch.

@@ -22,6 +22,11 @@ services:
       - log_statement=all
       - -c
       - log_min_duration_statement=0
+      # 4 apps × (server + worker) each open several pools (postgres.js per
+      # createDb() + Mastra PgVector/PostgresStore); the boot-time burst blows
+      # past the default 100.
+      - -c
+      - max_connections=300
     volumes:
       - pg_data:/var/lib/postgresql
       - ./ops/db-init:/docker-entrypoint-initdb.d:ro

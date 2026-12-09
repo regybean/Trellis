@@ -1,4 +1,4 @@
-import { pgSchema, uniqueIndex } from 'drizzle-orm/pg-core';
+import { index, pgSchema } from 'drizzle-orm/pg-core';
 
 /**
  * Better Auth's four core tables, hand-authored as Drizzle tables.
@@ -95,7 +95,6 @@ export const authAccount = authSchema.table(
   'account',
   (t) => ({
     id: t.text('id').primaryKey(),
-    issuer: t.text('issuer').notNull(),
     accountId: t.text('account_id').notNull(),
     providerId: t.text('provider_id').notNull(),
     userId: t
@@ -123,9 +122,9 @@ export const authAccount = authSchema.table(
       .defaultNow(),
   }),
   (t) => [
-    // Better Auth declares this unique index itself (core `account` table); it is
+    // Better Auth declares this index itself (core `account.userId`); it is
     // reproduced here because push manages the DDL, not Better Auth's migrator.
-    uniqueIndex('account_issuer_account_id_unique').on(t.issuer, t.accountId),
+    index('account_user_id_idx').on(t.userId),
   ],
 );
 

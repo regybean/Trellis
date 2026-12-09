@@ -17,7 +17,7 @@ if [ "$#" -eq 0 ]; then
   set -- topo
 fi
 
-# Filters like `-F @acme/nextjs...` carry `/`, `@`, `.` — squash to a flat name.
+# Filters like `-F @scope/app...` carry `/`, `@`, `.` — squash to a flat name.
 slug=$(printf '%s' "$*" | tr ' :/' '---' | tr -d '@.' | tr -s '-' | sed 's/^-//; s/-$//')
 out="docs/task-graph-${slug}.mermaid"
 

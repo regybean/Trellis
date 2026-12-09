@@ -136,6 +136,10 @@
       "reason": "The same graph unpruned, stale for the same reason."
     },
     {
+      "path": "docs/task-graph-topo-F-acme-nextjs.mermaid",
+      "reason": "The same graph filtered to this repo's nextjs app, stale for the same reason."
+    },
+    {
       "path": "secrets.config.sh",
       "reason": "Its header says committed and non-secret, which is true and misleading: it maps secret names to each app's env file. A consumer rewrites the mapping wholesale while Trellis edits the same lines whenever it adds an app."
     },

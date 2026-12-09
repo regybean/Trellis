@@ -9,53 +9,28 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TermsOfServiceRouteImport } from './routes/terms-of-service'
-import { Route as SignUpRouteImport } from './routes/sign-up'
-import { Route as SignInRouteImport } from './routes/sign-in'
-import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
-import { Route as PricingRouteImport } from './routes/pricing'
-import { Route as DocumentsRouteImport } from './routes/documents'
-import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as StripeSuccessRouteImport } from './routes/stripe.success'
-import { Route as ChatAssistantChar123SessionIdChar125RouteImport } from './routes/chat-assistant.{-$sessionId}'
-import { Route as ApiStripeRouteImport } from './routes/api/stripe'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as DocumentsRouteImport } from './routes/documents'
+import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as TermsOfServiceRouteImport } from './routes/terms-of-service'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiStripeRouteImport } from './routes/api/stripe'
+import { Route as ChatAssistantChar123SessionIdChar125RouteImport } from './routes/chat-assistant.{-$sessionId}'
+import { Route as StripeSuccessRouteImport } from './routes/stripe.success'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
-import { Route as ApiTrpcNotificationsSplatRouteImport } from './routes/api/trpc/notifications.$'
-import { Route as ApiTrpcIngestSplatRouteImport } from './routes/api/trpc/ingest.$'
-import { Route as ApiTrpcFeedbackSplatRouteImport } from './routes/api/trpc/feedback.$'
-import { Route as ApiTrpcChatSplatRouteImport } from './routes/api/trpc/chat.$'
 import { Route as ApiTrpcBillingSplatRouteImport } from './routes/api/trpc/billing.$'
+import { Route as ApiTrpcChatSplatRouteImport } from './routes/api/trpc/chat.$'
+import { Route as ApiTrpcFeedbackSplatRouteImport } from './routes/api/trpc/feedback.$'
+import { Route as ApiTrpcIngestSplatRouteImport } from './routes/api/trpc/ingest.$'
+import { Route as ApiTrpcNotificationsSplatRouteImport } from './routes/api/trpc/notifications.$'
 
-const TermsOfServiceRoute = TermsOfServiceRouteImport.update({
-  id: '/terms-of-service',
-  path: '/terms-of-service',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignUpRoute = SignUpRouteImport.update({
-  id: '/sign-up',
-  path: '/sign-up',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignInRoute = SignInRouteImport.update({
-  id: '/sign-in',
-  path: '/sign-in',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
-  id: '/privacy-policy',
-  path: '/privacy-policy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PricingRoute = PricingRouteImport.update({
-  id: '/pricing',
-  path: '/pricing',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DocumentsRoute = DocumentsRouteImport.update({
-  id: '/documents',
-  path: '/documents',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -63,14 +38,44 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const DocumentsRoute = DocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StripeSuccessRoute = StripeSuccessRouteImport.update({
-  id: '/stripe/success',
-  path: '/stripe/success',
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignUpRoute = SignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsOfServiceRoute = TermsOfServiceRouteImport.update({
+  id: '/terms-of-service',
+  path: '/terms-of-service',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStripeRoute = ApiStripeRouteImport.update({
+  id: '/api/stripe',
+  path: '/api/stripe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatAssistantChar123SessionIdChar125Route =
@@ -79,19 +84,34 @@ const ChatAssistantChar123SessionIdChar125Route =
     path: '/chat-assistant/{-$sessionId}',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiStripeRoute = ApiStripeRouteImport.update({
-  id: '/api/stripe',
-  path: '/api/stripe',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiHealthRoute = ApiHealthRouteImport.update({
-  id: '/api/health',
-  path: '/api/health',
+const StripeSuccessRoute = StripeSuccessRouteImport.update({
+  id: '/stripe/success',
+  path: '/stripe/success',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrpcBillingSplatRoute = ApiTrpcBillingSplatRouteImport.update({
+  id: '/api/trpc/billing/$',
+  path: '/api/trpc/billing/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrpcChatSplatRoute = ApiTrpcChatSplatRouteImport.update({
+  id: '/api/trpc/chat/$',
+  path: '/api/trpc/chat/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrpcFeedbackSplatRoute = ApiTrpcFeedbackSplatRouteImport.update({
+  id: '/api/trpc/feedback/$',
+  path: '/api/trpc/feedback/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrpcIngestSplatRoute = ApiTrpcIngestSplatRouteImport.update({
+  id: '/api/trpc/ingest/$',
+  path: '/api/trpc/ingest/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTrpcNotificationsSplatRoute =
@@ -100,26 +120,6 @@ const ApiTrpcNotificationsSplatRoute =
     path: '/api/trpc/notifications/$',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiTrpcIngestSplatRoute = ApiTrpcIngestSplatRouteImport.update({
-  id: '/api/trpc/ingest/$',
-  path: '/api/trpc/ingest/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTrpcFeedbackSplatRoute = ApiTrpcFeedbackSplatRouteImport.update({
-  id: '/api/trpc/feedback/$',
-  path: '/api/trpc/feedback/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTrpcChatSplatRoute = ApiTrpcChatSplatRouteImport.update({
-  id: '/api/trpc/chat/$',
-  path: '/api/trpc/chat/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTrpcBillingSplatRoute = ApiTrpcBillingSplatRouteImport.update({
-  id: '/api/trpc/billing/$',
-  path: '/api/trpc/billing/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -268,46 +268,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/terms-of-service': {
-      id: '/terms-of-service'
-      path: '/terms-of-service'
-      fullPath: '/terms-of-service'
-      preLoaderRoute: typeof TermsOfServiceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-up': {
-      id: '/sign-up'
-      path: '/sign-up'
-      fullPath: '/sign-up'
-      preLoaderRoute: typeof SignUpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sign-in': {
-      id: '/sign-in'
-      path: '/sign-in'
-      fullPath: '/sign-in'
-      preLoaderRoute: typeof SignInRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacy-policy': {
-      id: '/privacy-policy'
-      path: '/privacy-policy'
-      fullPath: '/privacy-policy'
-      preLoaderRoute: typeof PrivacyPolicyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pricing': {
-      id: '/pricing'
-      path: '/pricing'
-      fullPath: '/pricing'
-      preLoaderRoute: typeof PricingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/documents': {
-      id: '/documents'
-      path: '/documents'
-      fullPath: '/documents'
-      preLoaderRoute: typeof DocumentsRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -317,32 +282,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/documents': {
+      id: '/documents'
+      path: '/documents'
+      fullPath: '/documents'
+      preLoaderRoute: typeof DocumentsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stripe/success': {
-      id: '/stripe/success'
-      path: '/stripe/success'
-      fullPath: '/stripe/success'
-      preLoaderRoute: typeof StripeSuccessRouteImport
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/chat-assistant/{-$sessionId}': {
-      id: '/chat-assistant/{-$sessionId}'
-      path: '/chat-assistant/{-$sessionId}'
-      fullPath: '/chat-assistant/{-$sessionId}'
-      preLoaderRoute: typeof ChatAssistantChar123SessionIdChar125RouteImport
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/stripe': {
-      id: '/api/stripe'
-      path: '/api/stripe'
-      fullPath: '/api/stripe'
-      preLoaderRoute: typeof ApiStripeRouteImport
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-up': {
+      id: '/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms-of-service': {
+      id: '/terms-of-service'
+      path: '/terms-of-service'
+      fullPath: '/terms-of-service'
+      preLoaderRoute: typeof TermsOfServiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -352,6 +331,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/stripe': {
+      id: '/api/stripe'
+      path: '/api/stripe'
+      fullPath: '/api/stripe'
+      preLoaderRoute: typeof ApiStripeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat-assistant/{-$sessionId}': {
+      id: '/chat-assistant/{-$sessionId}'
+      path: '/chat-assistant/{-$sessionId}'
+      fullPath: '/chat-assistant/{-$sessionId}'
+      preLoaderRoute: typeof ChatAssistantChar123SessionIdChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stripe/success': {
+      id: '/stripe/success'
+      path: '/stripe/success'
+      fullPath: '/stripe/success'
+      preLoaderRoute: typeof StripeSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -359,25 +359,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/trpc/notifications/$': {
-      id: '/api/trpc/notifications/$'
-      path: '/api/trpc/notifications/$'
-      fullPath: '/api/trpc/notifications/$'
-      preLoaderRoute: typeof ApiTrpcNotificationsSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/trpc/ingest/$': {
-      id: '/api/trpc/ingest/$'
-      path: '/api/trpc/ingest/$'
-      fullPath: '/api/trpc/ingest/$'
-      preLoaderRoute: typeof ApiTrpcIngestSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/trpc/feedback/$': {
-      id: '/api/trpc/feedback/$'
-      path: '/api/trpc/feedback/$'
-      fullPath: '/api/trpc/feedback/$'
-      preLoaderRoute: typeof ApiTrpcFeedbackSplatRouteImport
+    '/api/trpc/billing/$': {
+      id: '/api/trpc/billing/$'
+      path: '/api/trpc/billing/$'
+      fullPath: '/api/trpc/billing/$'
+      preLoaderRoute: typeof ApiTrpcBillingSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/trpc/chat/$': {
@@ -387,11 +373,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTrpcChatSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/trpc/billing/$': {
-      id: '/api/trpc/billing/$'
-      path: '/api/trpc/billing/$'
-      fullPath: '/api/trpc/billing/$'
-      preLoaderRoute: typeof ApiTrpcBillingSplatRouteImport
+    '/api/trpc/feedback/$': {
+      id: '/api/trpc/feedback/$'
+      path: '/api/trpc/feedback/$'
+      fullPath: '/api/trpc/feedback/$'
+      preLoaderRoute: typeof ApiTrpcFeedbackSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/trpc/ingest/$': {
+      id: '/api/trpc/ingest/$'
+      path: '/api/trpc/ingest/$'
+      fullPath: '/api/trpc/ingest/$'
+      preLoaderRoute: typeof ApiTrpcIngestSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/trpc/notifications/$': {
+      id: '/api/trpc/notifications/$'
+      path: '/api/trpc/notifications/$'
+      fullPath: '/api/trpc/notifications/$'
+      preLoaderRoute: typeof ApiTrpcNotificationsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }

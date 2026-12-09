@@ -9,18 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as DocumentsRouteImport } from './routes/documents'
-import { Route as ChatAssistantRouteImport } from './routes/chat-assistant'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ChatAssistantSessionIdRouteImport } from './routes/chat-assistant.$sessionId'
+import { Route as ChatAssistantRouteImport } from './routes/chat-assistant'
+import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
-import { Route as ApiTrpcNotificationsSplatRouteImport } from './routes/api/trpc/notifications.$'
-import { Route as ApiTrpcIngestSplatRouteImport } from './routes/api/trpc/ingest.$'
+import { Route as ChatAssistantSessionIdRouteImport } from './routes/chat-assistant.$sessionId'
 import { Route as ApiTrpcChatSplatRouteImport } from './routes/api/trpc/chat.$'
+import { Route as ApiTrpcIngestSplatRouteImport } from './routes/api/trpc/ingest.$'
+import { Route as ApiTrpcNotificationsSplatRouteImport } from './routes/api/trpc/notifications.$'
 
-const DocumentsRoute = DocumentsRouteImport.update({
-  id: '/documents',
-  path: '/documents',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatAssistantRoute = ChatAssistantRouteImport.update({
@@ -28,9 +28,14 @@ const ChatAssistantRoute = ChatAssistantRouteImport.update({
   path: '/chat-assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const DocumentsRoute = DocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatAssistantSessionIdRoute = ChatAssistantSessionIdRouteImport.update({
@@ -38,9 +43,14 @@ const ChatAssistantSessionIdRoute = ChatAssistantSessionIdRouteImport.update({
   path: '/$sessionId',
   getParentRoute: () => ChatAssistantRoute,
 } as any)
-const ApiHealthRoute = ApiHealthRouteImport.update({
-  id: '/api/health',
-  path: '/api/health',
+const ApiTrpcChatSplatRoute = ApiTrpcChatSplatRouteImport.update({
+  id: '/api/trpc/chat/$',
+  path: '/api/trpc/chat/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrpcIngestSplatRoute = ApiTrpcIngestSplatRouteImport.update({
+  id: '/api/trpc/ingest/$',
+  path: '/api/trpc/ingest/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTrpcNotificationsSplatRoute =
@@ -49,16 +59,6 @@ const ApiTrpcNotificationsSplatRoute =
     path: '/api/trpc/notifications/$',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiTrpcIngestSplatRoute = ApiTrpcIngestSplatRouteImport.update({
-  id: '/api/trpc/ingest/$',
-  path: '/api/trpc/ingest/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTrpcChatSplatRoute = ApiTrpcChatSplatRouteImport.update({
-  id: '/api/trpc/chat/$',
-  path: '/api/trpc/chat/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -136,11 +136,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/documents': {
-      id: '/documents'
-      path: '/documents'
-      fullPath: '/documents'
-      preLoaderRoute: typeof DocumentsRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat-assistant': {
@@ -150,11 +150,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatAssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/documents': {
+      id: '/documents'
+      path: '/documents'
+      fullPath: '/documents'
+      preLoaderRoute: typeof DocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat-assistant/$sessionId': {
@@ -164,18 +171,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatAssistantSessionIdRouteImport
       parentRoute: typeof ChatAssistantRoute
     }
-    '/api/health': {
-      id: '/api/health'
-      path: '/api/health'
-      fullPath: '/api/health'
-      preLoaderRoute: typeof ApiHealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/trpc/notifications/$': {
-      id: '/api/trpc/notifications/$'
-      path: '/api/trpc/notifications/$'
-      fullPath: '/api/trpc/notifications/$'
-      preLoaderRoute: typeof ApiTrpcNotificationsSplatRouteImport
+    '/api/trpc/chat/$': {
+      id: '/api/trpc/chat/$'
+      path: '/api/trpc/chat/$'
+      fullPath: '/api/trpc/chat/$'
+      preLoaderRoute: typeof ApiTrpcChatSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/trpc/ingest/$': {
@@ -185,11 +185,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTrpcIngestSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/trpc/chat/$': {
-      id: '/api/trpc/chat/$'
-      path: '/api/trpc/chat/$'
-      fullPath: '/api/trpc/chat/$'
-      preLoaderRoute: typeof ApiTrpcChatSplatRouteImport
+    '/api/trpc/notifications/$': {
+      id: '/api/trpc/notifications/$'
+      path: '/api/trpc/notifications/$'
+      fullPath: '/api/trpc/notifications/$'
+      preLoaderRoute: typeof ApiTrpcNotificationsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
