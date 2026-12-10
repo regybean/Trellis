@@ -2,7 +2,6 @@ import type Stripe from 'stripe';
 
 import { syncStripeDataToKV } from './stripe-sync';
 
-// Events I Track - for webhook processing
 export const allowedEvents = new Set<Stripe.Event.Type>([
   'checkout.session.completed',
   'customer.subscription.created',
@@ -24,30 +23,13 @@ export const allowedEvents = new Set<Stripe.Event.Type>([
   'payment_intent.canceled',
 ]);
 
-/**
- * The KV-sync dependency the webhook processor needs. Extracted as a seam so
- * `processEvent` is unit-testable without a live Stripe/Redis: the tests pass a
- * spy, production uses the real {@link syncStripeDataToKV}.
- */
 type SyncFn = (customerId: string) => Promise<unknown>;
 
-/**
- * Decide whether a webhook event is one we act on, and if so which customer it
- * targets. Pure — no I/O — so the routing logic (allowedEvents filter + the
- * customer-id shape assertion) is trivially testable in isolation.
- *
- * Returns `{ handled: false }` for untracked events, or the customerId to sync.
- * Throws `TypeError` if a tracked event carries a non-string customer id (our
- * assumption is wrong and we want to know).
- */
 export function resolveWebhookEvent(
   event: Stripe.Event,
 ): { handled: false } | { handled: true; customerId: string } {
-  // Skip processing if the event isn't one I'm tracking.
   if (!allowedEvents.has(event.type)) return { handled: false };
 
-  // All the events I track have a customerId. TypeScript can't know the shape
-  // of the untyped event payload, so we assert it at runtime.
   const dataObject: unknown = event.data.object;
   const customerId =
     typeof dataObject === 'object' &&

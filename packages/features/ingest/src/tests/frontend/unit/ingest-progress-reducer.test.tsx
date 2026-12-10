@@ -1,12 +1,3 @@
-/**
- * ingest-progress-reducer — frontend/unit.
- *
- * The pure per-file progress state machine: no React, no tRPC. Asserts the
- * merge contract directly — forward-only ranks (advance-if-greater / ignore
- * lower), `failed` absorbing, seed-on-unknown for live server stages, the
- * per-`jobId` completion set, and the snapshot `hydrate` / `retire` reconcilers
- * that make progress survive a refresh and de-duplicate completed files.
- */
 import { describe, expect, it } from 'vitest';
 
 import type { IngestProgressEvent } from '../../../api/schemas/ingest-progress-schema';
@@ -22,7 +13,6 @@ import {
   initialProgressState,
 } from '../../../hooks/ingest-progress-reducer';
 
-// Fold a sequence of events over a starting state (default: initial).
 const runFrom = (
   events: ProgressEvent[],
   start: ProgressState = initialProgressState,
@@ -34,8 +24,6 @@ const runFrom = (
 
 const run = (events: ProgressEvent[]) => runFrom(events);
 
-// Every row carries its destination Data Source. These cases are about the
-// merge contract, not about scoping, so one fixed id keeps them terse.
 const DATA_SOURCE_ID = '11111111-1111-4111-8111-111111111111';
 
 const presigned = (
@@ -48,9 +36,6 @@ const presigned = (
   uploads,
 });
 
-// A live server progress entry now carries the full wire identity (jobId +
-// filename) so an unknown uploadId can seed its own row. Defaults keep the
-// forward-only tests terse where identity is incidental.
 const server = (
   uploadId: string,
   stage: IngestProgressEvent['stage'],
@@ -70,7 +55,6 @@ const server = (
     : { ...identity, stage };
 };
 
-// A wire snapshot upload (what `documents.progressSnapshot` returns) for `hydrate`.
 const wire = (
   uploadId: string,
   stage: IngestProgressEvent['stage'],
@@ -111,8 +95,8 @@ describe('ingestProgressReducer', () => {
   it('advances a record only when the stage rank is strictly greater', () => {
     const state = run([
       presigned('job-1', [{ uploadId: 'a', filename: 'a.pdf' }]),
-      { type: 'enqueued', uploadIds: ['a'] }, // uploading → queued
-      server('a', 'parsing'), // queued → parsing
+      { type: 'enqueued', uploadIds: ['a'] },
+      server('a', 'parsing'),
     ]);
     expect(deriveFiles(state)[0]?.stage).toBe('parsing');
   });
@@ -121,8 +105,8 @@ describe('ingestProgressReducer', () => {
     const state = run([
       presigned('job-1', [{ uploadId: 'a', filename: 'a.pdf' }]),
       server('a', 'embedding'),
-      server('a', 'parsing'), // lower — ignored
-      server('a', 'embedding'), // equal — ignored
+      server('a', 'parsing'),
+      server('a', 'embedding'),
     ]);
     expect(deriveFiles(state)[0]?.stage).toBe('embedding');
   });
@@ -130,8 +114,8 @@ describe('ingestProgressReducer', () => {
   it('treats optimistic-queued vs real-queued as a no-op overlap', () => {
     const state = run([
       presigned('job-1', [{ uploadId: 'a', filename: 'a.pdf' }]),
-      { type: 'enqueued', uploadIds: ['a'] }, // optimistic queued
-      server('a', 'queued'), // real queued (equal)
+      { type: 'enqueued', uploadIds: ['a'] },
+      server('a', 'queued'),
     ]);
     expect(deriveFiles(state)[0]?.stage).toBe('queued');
   });
@@ -140,8 +124,8 @@ describe('ingestProgressReducer', () => {
     const state = run([
       presigned('job-1', [{ uploadId: 'a', filename: 'a.pdf' }]),
       server('a', 'failed', { error: 'boom' }),
-      server('a', 'embedding'), // ignored
-      server('a', 'done'), // ignored
+      server('a', 'embedding'),
+      server('a', 'done'),
     ]);
     const file = deriveFiles(state)[0];
     expect(file?.stage).toBe('failed');
@@ -158,8 +142,6 @@ describe('ingestProgressReducer', () => {
   });
 
   it('seeds a row from a live server stage for an unknown uploadId', () => {
-    // Post-refresh / another-tab Job: the mount never presigned this Upload, but a
-    // live stage must still render — the entry carries jobId + filename to seed.
     const state = run([server('x', 'parsing', { filename: 'x.pdf' })]);
     const file = deriveFiles(state)[0];
     expect(file).toMatchObject({
@@ -180,7 +162,7 @@ describe('ingestProgressReducer', () => {
       { type: 'enqueueFailed', uploadIds: ['ghost'], error: 'x' },
     ];
     const state = runFrom(events, base);
-    expect(state).toBe(base); // same reference — nothing changed
+    expect(state).toBe(base);
     expect(deriveFiles(state).map((f) => f.uploadId)).toEqual(['a']);
   });
 
@@ -223,11 +205,9 @@ describe('ingestProgressReducer', () => {
     });
 
     it('merges forward-only onto a row this mount already authored', () => {
-      // The mount optimistically queued u1; the snapshot says it is already
-      // parsing — hydrate advances it, never resets it back.
       const state = run([
         presigned('job-old', [{ uploadId: 'u1', filename: 'u1.pdf' }]),
-        { type: 'enqueued', uploadIds: ['u1'] }, // optimistic queued
+        { type: 'enqueued', uploadIds: ['u1'] },
         { type: 'hydrate', uploads: [wire('u1', 'parsing')] },
       ]);
       expect(deriveFiles(state)).toHaveLength(1);
@@ -237,7 +217,7 @@ describe('ingestProgressReducer', () => {
     it('never regresses a row that is already further along', () => {
       const state = run([
         server('u1', 'embedding', { jobId: 'job-old', filename: 'u1.pdf' }),
-        { type: 'hydrate', uploads: [wire('u1', 'queued')] }, // stale — ignored
+        { type: 'hydrate', uploads: [wire('u1', 'queued')] },
       ]);
       expect(deriveFiles(state)[0]?.stage).toBe('embedding');
     });
@@ -257,7 +237,6 @@ describe('ingestProgressReducer', () => {
         { type: 'retire', jobIds: ['job-1'] },
       ]);
       const files = deriveFiles(state);
-      // a (done, job-1) retired; b (failed) stays; c (done, job-2) untouched.
       expect(files.map((f) => f.uploadId)).toEqual(['b', 'c']);
       expect(files.find((f) => f.uploadId === 'b')?.stage).toBe('failed');
     });
@@ -265,7 +244,7 @@ describe('ingestProgressReducer', () => {
     it('is a same-reference no-op when nothing matches', () => {
       const base = run([
         presigned('job-1', [{ uploadId: 'a', filename: 'a.pdf' }]),
-        server('a', 'parsing'), // in-flight, not done
+        server('a', 'parsing'),
       ]);
       const state = ingestProgressReducer(base, {
         type: 'retire',
@@ -285,7 +264,6 @@ describe('ingestProgressReducer', () => {
         ]),
         server('a', 'done'),
         server('b', 'failed', { error: 'x' }),
-        // c still uploading
       ]);
       const summary = deriveSummary(deriveFiles(state));
       expect(summary).toEqual({
@@ -319,7 +297,6 @@ describe('ingestProgressReducer', () => {
         ]),
         presigned('job-2', [{ uploadId: 'c', filename: 'c.pdf' }]),
         server('a', 'done'),
-        // b still in-flight → job-1 not complete
         server('c', 'failed', { jobId: 'job-2', error: 'x' }),
       ]);
       const completed = deriveCompletedJobIds(deriveFiles(state));

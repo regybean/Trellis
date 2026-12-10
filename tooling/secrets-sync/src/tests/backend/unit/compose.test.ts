@@ -1,6 +1,3 @@
-/**
- * The two directions: what a `.env` should hold, and what a push may send.
- */
 import { describe, expect, it } from 'vitest';
 
 import { composeDesired, sensitiveOnly } from '../../../compose';

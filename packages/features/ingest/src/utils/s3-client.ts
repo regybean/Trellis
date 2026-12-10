@@ -1,16 +1,3 @@
-/**
- * S3 client for direct browser uploads via presigned URLs.
- *
- * The presigned-URL approach bypasses Next.js body size limits:
- * 1. Frontend requests a presigned PUT URL from the backend.
- * 2. Frontend uploads the file directly to S3 using that URL.
- * 3. Frontend notifies the backend with the S3 keys to process.
- * 4. Backend downloads the files from S3, indexes them, then cleans up.
- *
- * Works with LocalStack in development (set S3_ENDPOINT=http://localhost:4566)
- * and real AWS S3 in production.
- */
-
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -41,7 +28,6 @@ export const s3Client = new S3Client({
   }),
 });
 
-/** Generate a presigned PUT URL for a direct browser upload. */
 export async function generatePresignedUploadUrl(
   key: string,
   contentType: string,
@@ -58,7 +44,6 @@ export async function generatePresignedUploadUrl(
   return uploadUrl;
 }
 
-/** Download a file from S3 as a Buffer. */
 export async function downloadFileFromS3(key: string) {
   const command = new GetObjectCommand({
     Bucket: env.S3_UPLOAD_BUCKET,
@@ -79,7 +64,6 @@ export async function downloadFileFromS3(key: string) {
   };
 }
 
-/** Delete a single file from S3. Module-private — callers use `deleteFilesFromS3`. */
 async function deleteFileFromS3(key: string) {
   await s3Client.send(
     new DeleteObjectCommand({ Bucket: env.S3_UPLOAD_BUCKET, Key: key }),
@@ -87,7 +71,6 @@ async function deleteFileFromS3(key: string) {
   logger.debug({ key }, 'Deleted file from S3');
 }
 
-/** Delete multiple files from S3. */
 export async function deleteFilesFromS3(keys: string[]) {
   await Promise.all(keys.map((key) => deleteFileFromS3(key)));
   logger.debug({ count: keys.length }, 'Deleted multiple files from S3');

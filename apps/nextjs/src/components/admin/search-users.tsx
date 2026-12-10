@@ -14,7 +14,6 @@ export const SearchUsers = () => {
   const currentSearch = searchParams.get('search') ?? '';
   const [searchTerm, setSearchTerm] = useState(currentSearch);
 
-  // Update the search term when the URL changes
   useEffect(() => {
     setSearchTerm(currentSearch);
   }, [currentSearch]);

@@ -1,11 +1,5 @@
-// Pure pricing data + presentational (colour) helpers. The plan-selection
-// decision tree (getButtonState) lives in the hooks layer (lib/plan-selection).
 import { BarChart3, FileText, HelpCircle, MessageSquare } from 'lucide-react';
 
-// The Stripe product IDs the paid tiers map to are `@acme/subscriptions`' own
-// `PlanIds` — read from `useBillingConfig` via `toPlanIds` and passed in, never
-// from `process.env`. Imported rather than redeclared so the shape has one
-// home.
 import type { PlanIds } from '@acme/subscriptions';
 
 export interface PricingFeature {
@@ -26,11 +20,6 @@ export interface PricingPlan {
   features: PricingFeature[];
 }
 
-/**
- * The pricing cards. The two paid tiers' `id`s are billing-env plan ids, so
- * this is a builder taking the resolved ids rather than a module const — call
- * it from `usePricing` with `useBillingConfig`'s values.
- */
 export const buildPricingPlans = (planIds: PlanIds) => [
   {
     id: 'basic',

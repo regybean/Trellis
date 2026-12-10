@@ -4,7 +4,6 @@ import type { SubscriptionCache } from '@acme/subscriptions';
 
 import { env } from '../../env';
 
-// Shared Stripe types
 export interface StripeCustomer {
   id: string;
   email: string | null;
@@ -12,20 +11,10 @@ export interface StripeCustomer {
 
 export type STRIPE_SUB_CACHE = SubscriptionCache;
 
-// The Stripe connection, resolved once from this slice's env: `localstripe`
-// (dev, against the fake stateful server) or `real`. The SDK host override
-// reads `apiBase` off the narrowed `localstripe` variant.
 const stripe = env.STRIPE_CONNECTION;
 
-/**
- * localstripe mode — the single boolean the server branches that only need a
- * boolean (the skipped expands in `stripe-sync`, the `setUserTier` guard in
- * `stripe-dev`) read, and — threaded through `BillingConfigProvider` — the value
- * the client reads instead of proxying the condition through `NODE_ENV`.
- */
 export const localstripeMode = stripe.mode === 'localstripe';
 
-// Lazy initialization to avoid module-time errors in CICD tests
 let _stripe: Stripe | null = null;
 
 export function getStripe(): Stripe {
@@ -35,18 +24,12 @@ export function getStripe(): Stripe {
     }
     _stripe = new Stripe(env.STRIPE_SECRET_KEY, {
       httpClient: Stripe.createFetchHttpClient(),
-      // Dev-only: route the SDK at a localstripe server. Unset → real Stripe.
       ...localstripeConfig(),
     });
   }
   return _stripe;
 }
 
-/**
- * In localstripe mode, parse the connection's `apiBase` into the
- * host/port/protocol overrides the Stripe SDK uses to target an alternate
- * server. Returns an empty object for real Stripe so SDK defaults are untouched.
- */
 function localstripeConfig() {
   if (stripe.mode !== 'localstripe') return {};
   const url = new URL(stripe.apiBase);

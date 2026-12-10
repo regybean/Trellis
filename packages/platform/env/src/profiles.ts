@@ -5,26 +5,8 @@ import { z } from 'zod/v4';
 import type { AppEnv } from './app-env';
 import { shouldSkipEnvValidation } from './should-skip-env-validation';
 
-/**
- * A `createEnv` schema dictionary — the `server` / `client` / `shared` shapes a
- * slice declares, or their intersection as `createFinalSchema` receives it.
- */
 type EnvShape = Record<string, z.ZodType>;
 
-/**
- * One profile's values, typed against the **input** of each key's schema so a
- * wrong literal is a compile error, not just a runtime one
- * ([ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md)'s
- * authoring-time-safety rule). Every key is optional: `default` supplies the
- * base set and an overlay patches a subset.
- *
- * An overlay may also set a key to `undefined`, which **unauthors** it — the key
- * carries no profile value on that target and is therefore a secret there. That
- * is the only way to express "config in development, credential in production",
- * because `default` *is* the development profile and every overlay merges over
- * it (`@acme/ingest`'s LocalStack credentials, `@acme/billing`'s localstripe
- * placeholders).
- */
 type ProfileValues<TShape extends EnvShape> = {
   [K in keyof TShape]?: z.input<TShape[K]> | undefined;
 };
@@ -54,28 +36,10 @@ export interface Profiles<TShape extends EnvShape> {
   production?: ProfileValues<TShape>;
 }
 
-/** The validated (post-coercion) value of every key in a shape. */
 type ShapeOutput<TShape extends EnvShape> = {
   [K in keyof TShape]: z.output<TShape[K]>;
 };
 
-/**
- * Resolve the `APP_ENV`-selected overlay over `default`. `development` *is* the
- * base, so it has no overlay of its own — which is why this reads as a switch on
- * the closed set rather than an index into the profiles.
- *
- * A deploy target that authored no overlay **raises**, naming itself, rather
- * than silently resolving to the base's localhost literals
- * ([ADR 0003](../docs/adr/0003-a-deploy-target-authors-its-own-profile.md)).
- * `relaxSecrets` is the escape hatch, and it is the one the caller already
- * computed: a run that cannot supply a secret cannot supply a deploy target's
- * config either, so lint, the Next production build and non-test CI resolve to
- * the base as before. A build is not a boot.
- *
- * Arrays **replace** rather than concatenate (`mergeArrays: false`): an overlay
- * that sets a list means "use this list", not "append to the base's"
- * ([ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md) §2).
- */
 function resolveProfile(
   appEnv: AppEnv,
   profiles: Profiles<EnvShape>,
@@ -92,27 +56,6 @@ function resolveProfile(
   return merge.withOptions({ mergeArrays: false }, profiles.default, overlay);
 }
 
-/**
- * Build the schema `createEnv` validates `runtimeEnv` against.
- *
- * Two things happen per key, and which one is decided **mechanically** by
- * whether the resolved profile supplies a value
- * ([ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md) §1):
- *
- * - **It does — the key is config.** The value is attached with `.prefault()`,
- *   not `.default()`: prefault feeds the literal *through* the schema, so a
- *   profile value is coerced and validated like any other input. `.default()`
- *   would short-circuit parsing and let an invalid literal through.
- * - **It doesn't — the key is a secret.** It stays required, unless this run
- *   cannot supply one (`shouldSkipEnvValidation()`), in which case it is
- *   relaxed to optional. This is the per-key replacement for `createEnv`'s
- *   `skipValidation`, which returns `runtimeEnv` raw and would discard every
- *   config default alongside the secrets
- *   ([ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md) §3).
- *
- * "Supplies a value" means a value that is not `undefined`, so an overlay can
- * unauthor a key the base authored and turn it into a secret on that target.
- */
 function buildShape(
   shape: EnvShape,
   defaults: Map<string, unknown>,
@@ -128,19 +71,6 @@ function buildShape(
   return z.object(Object.fromEntries(built));
 }
 
-/**
- * The **single type-boundary assertion** in this package. `buildShape` composes
- * its object from a `Record<string, z.ZodType>`, so its static output is
- * `Record<string, unknown>` — the precise shape is knowable only from the
- * caller's `TShape`, which is what the annotation restores.
- *
- * It is also where the skip path's one honest divergence lives: when
- * `shouldSkipEnvValidation()` relaxed the secrets, a secret absent from the
- * environment is absent from the parsed value too, while the type says it is
- * present. That is deliberate — it is exactly what `skipValidation: true` did
- * before, and the alternative (a `string | undefined` on every secret) would
- * push the skip path's shape onto every real caller.
- */
 function parseWithShape<TOutput>(schema: z.ZodType, value: unknown) {
   const result = schema.safeParse(value);
   if (!result.success) {

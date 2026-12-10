@@ -1,27 +1,9 @@
 // @ts-check
-/**
- * Resolve a consumer's selection to the paths it takes from the bank.
- *
- * A manifest names **packages and bundles**, never paths. This file turns that
- * selection into the flat prefix list `bank:sync` filters the bank tree down
- * to, reading everything out of the bank commit itself: `pnpm-workspace.yaml`
- * for the globs that define the package set, every `package.json` under them
- * for the names and the dependency edges, and `bank.paths.json` for the bundles
- * and the exclusions.
- *
- * Resolving at the pinned ref rather than at authoring time is the whole point:
- * a package that gains a dependency, moves directory or is renamed upstream
- * changes what the consumer takes without anyone editing a list. It also means
- * the resolution has to run on git plumbing alone — no install, no pnpm, no
- * turbo — because the bank being resolved is a fetched tree, not a checkout.
- */
 import { at, fail, git, gitOrNull, under } from './bank.mjs';
 
-/** The bank's own inventory: the bundles and the exclusions, at the bank ref. */
 const PATHS_FILE = 'bank.paths.json';
 const WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
-/** Dependency fields that make one workspace package need another. */
 const DEPENDENCY_FIELDS = [
   'dependencies',
   'devDependencies',
@@ -30,8 +12,6 @@ const DEPENDENCY_FIELDS = [
 ];
 
 /**
- * A file's contents at a bank commit — `undefined` when the path is absent.
- *
  * @param {string} sha
  * @param {string} path
  * @returns {string | undefined}
@@ -60,15 +40,8 @@ function readJson(sha, path) {
 }
 
 /**
- * The workspace globs a `pnpm-workspace.yaml` declares — the definition of the
- * bank's package set.
- *
- * The `packages:` key is a flat sequence of glob strings, so a line scanner
- * reads it without a YAML dependency: the bank scripts run on plain node in a
- * consumer repo that has installed nothing yet.
- *
- * @param {string} raw Contents of a `pnpm-workspace.yaml`.
- * @param {string} what What to call the file when it is rejected.
+ * @param {string} raw
+ * @param {string} what
  * @returns {string[]}
  */
 export function parseWorkspaceGlobs(raw, what = WORKSPACE_FILE) {
@@ -79,9 +52,9 @@ export function parseWorkspaceGlobs(raw, what = WORKSPACE_FILE) {
   /** @type {string[]} */
   const globs = [];
   for (const line of lines.slice(start + 1)) {
-    if (/^\s*(#.*)?$/.test(line)) continue; // blank line or comment
+    if (/^\s*(#.*)?$/.test(line)) continue;
     const item = line.match(/^\s+-\s+(.+?)\s*$/)?.[1];
-    if (item === undefined) break; // the next top-level key ends the sequence
+    if (item === undefined) break;
     globs.push(item.replace(/^["']|["']$/g, ''));
   }
 
@@ -106,10 +79,6 @@ function workspaceGlobs(sha) {
 }
 
 /**
- * One workspace glob as an anchored regexp over directory paths. Only `*` is
- * meaningful in a pnpm workspace glob at the depths this repo uses, and it never
- * crosses a path separator.
- *
  * @param {string} glob
  * @returns {RegExp}
  */
@@ -121,45 +90,26 @@ const globToRegExp = (glob) =>
 /**
  * @typedef {object} BankPackage
  * @property {string} name
- * @property {string} path Repo-relative package directory.
- * @property {string[]} deps Every declared dependency name, workspace or not.
- * @property {boolean} infra Whether the package declares `acme.infra`.
- * @property {string} layer The workspace glob's directory — `packages/shared`,
- *   `tooling`. The layer a package sits in is where the bank puts it, so this is
- *   read off the glob that matched rather than mapped from a list here.
- * @property {number} layerRank That glob's position in `pnpm-workspace.yaml`,
- *   which is the order the layers are offered in.
+ * @property {string} path
+ * @property {string[]} deps
+ * @property {boolean} infra
+ * @property {string} layer
+ * @property {number} layerRank
  */
 
 /**
- * The directory a workspace glob covers — `packages/shared/*` is
- * `packages/shared`. A glob with no `*` is its own directory.
- *
  * @param {string} glob
  * @returns {string}
  */
 const globDir = (glob) => glob.replace(/\/[^/]*\*.*$/, '');
 
 /**
- * Whether a glob excludes rather than includes — pnpm's leading `!`. The bank's
- * package set is the globs minus `exclude`, and an exclusion glob is neither: it
- * names a directory that was never a package, so it is dropped before the globs
- * become matchers. Kept separate from `exclude` in `bank.paths.json`, which
- * records paths deliberately withheld from consumers rather than paths the
- * workspace never claimed.
- *
  * @param {string} glob
  * @returns {boolean}
  */
 const isExclusion = (glob) => glob.startsWith('!');
 
 /**
- * Every file path at a bank commit.
- *
- * One read, shared by the two things that need the whole tree: the package
- * derivation, which wants the `package.json` files, and the bundle-prefix
- * check, which holds every prefix to matching something.
- *
  * @param {string} sha
  * @returns {string[]}
  */
@@ -172,15 +122,9 @@ function treePaths(sha) {
 }
 
 /**
- * Every package the bank offers at `sha`, indexed by name.
- *
- * The set is the workspace globs minus anything under `exclude` — which is how
- * `apps/*` stays out without this file naming it. A package with no `name` is
- * not selectable, so it is skipped rather than treated as an error.
- *
  * @param {string} sha
  * @param {string[]} exclude
- * @param {string[]} [tree] The paths at `sha`, when the caller already has them.
+ * @param {string[]} [tree]
  * @returns {Map<string, BankPackage>}
  */
 function packageIndex(sha, exclude, tree = treePaths(sha)) {
@@ -196,7 +140,6 @@ function packageIndex(sha, exclude, tree = treePaths(sha)) {
   /** @type {Map<string, BankPackage>} */
   const index = new Map();
   for (const { dir, rank } of dirs) {
-    // `rank` is a `findIndex` hit filtered to `!== -1` above, so this holds.
     const glob = at(globs, rank, 'workspace glob');
     const pkg = readJson(sha, `${dir}/package.json`);
     if (typeof pkg.name !== 'string' || pkg.name === '') continue;
@@ -220,16 +163,6 @@ function packageIndex(sha, exclude, tree = treePaths(sha)) {
 }
 
 /**
- * The transitive workspace closure of `names`, each member carrying the selected
- * packages that reached it. A dependency outside the index is an ordinary npm
- * dependency and stops the walk; only workspace edges are followed, because only
- * workspace packages are paths in the bank.
- *
- * The walk restarts per selected package rather than running once over all of
- * them, because "who dragged this in" is the question the picker's preview
- * answers, and a single shared visited-set cannot answer it: whichever root
- * happened to reach a package first would be the only one credited.
- *
  * @param {Map<string, BankPackage>} index
  * @param {string[]} names
  * @returns {Map<string, { pkg: BankPackage, reasons: Set<string> }>}
@@ -256,8 +189,6 @@ function closureWithReasons(index, names) {
 }
 
 /**
- * The same closure, flattened — for the callers that only need the members.
- *
  * @param {Map<string, BankPackage>} index
  * @param {string[]} names
  * @returns {BankPackage[]}
@@ -268,7 +199,7 @@ const closure = (index, names) =>
 /**
  * @typedef {object} Bundle
  * @property {string} name
- * @property {string} description What the bank says the bundle is for.
+ * @property {string} description
  * @property {boolean} alwaysIncluded
  * @property {string[]} paths
  */
@@ -304,35 +235,22 @@ function readBankPaths(sha) {
  * @typedef {object} OfferBundle
  * @property {string} name
  * @property {string} description
- * @property {boolean} alwaysIncluded Arrives whether or not it is chosen.
+ * @property {boolean} alwaysIncluded
  */
 
 /**
  * @typedef {object} OfferLayer
  * @property {string} layer
- * @property {BankPackage[]} packages Sorted by name.
+ * @property {BankPackage[]} packages
  */
 
 /**
  * @typedef {object} Offer
- * @property {OfferLayer[]} layers Every selectable package, grouped and ordered
- *   the way `pnpm-workspace.yaml` groups and orders them.
+ * @property {OfferLayer[]} layers
  * @property {OfferBundle[]} bundles
  */
 
 /**
- * What the bank offers at `sha`: every package a selection may name, grouped by
- * layer, and every bundle with the flag saying whether choosing it means
- * anything.
- *
- * This is the one derivation the picker, `--list` and the manifest write all
- * read, and it is derived at the ref from the same index `resolveInclude`
- * builds — so a package added, moved or renamed upstream changes the menu with
- * no list here to edit. Which is also why `alwaysIncluded` is read through this
- * rather than through a second entry point beside it: whatever authors a
- * manifest needs the flag to know that naming an always-included bundle records
- * a choice nobody made, and it already has the offer in hand.
- *
  * @param {string} sha
  * @returns {Offer}
  */
@@ -372,30 +290,18 @@ export function bankOffer(sha) {
  * @property {string} name
  * @property {string} path
  * @property {string} layer
- * @property {string[]} reasons The selected packages that required it, sorted.
+ * @property {string[]} reasons
  */
 
 /**
  * @typedef {object} Preview
- * @property {PulledPackage[]} pulled What the selection drags in behind it —
- *   the closure minus the packages that were chosen outright.
- * @property {boolean} infra Whether the closure declares `acme.infra`, which is
- *   what selects the `infra` bundle without anyone asking for it.
+ * @property {PulledPackage[]} pulled
+ * @property {boolean} infra
  */
 
 /**
- * What a selection pulls in, and which choice pulled each one.
- *
- * Pure over an `Offer` rather than reading the ref itself: the picker calls this
- * on every keystroke, and re-reading forty `package.json` blobs out of git per
- * toggle would make the menu feel broken. The offer already carries the
- * dependency edges, so this is a walk over memory.
- *
- * A name the offer does not know is ignored rather than rejected — this renders
- * a menu, and `resolveInclude` is where a selection is held to existing.
- *
  * @param {Offer} offer
- * @param {string[]} packages Selected package names.
+ * @param {string[]} packages
  * @returns {Preview}
  */
 export function closurePreview(offer, packages) {
@@ -423,16 +329,9 @@ export function closurePreview(offer, packages) {
 }
 
 /**
- * The bundles a selection actually receives: the ones it named, the ones no
- * selection can opt out of, and `infra` when the closure asks for it.
- *
- * The bundles rather than their flattened paths, because a prefix that matches
- * nothing has to be reported against the bundle that authored it — the bundle
- * name is the only thing that tells the reader where to go and edit.
- *
  * @param {Bundle[]} bundles
  * @param {string[]} selected
- * @param {boolean} infra `true` when a closure member declares `acme.infra`.
+ * @param {boolean} infra
  * @returns {Bundle[]}
  */
 function activeBundles(bundles, selected, infra) {
@@ -454,42 +353,26 @@ function activeBundles(bundles, selected, infra) {
 
 /**
  * @typedef {object} Selection
- * @property {string[]} packages Workspace package names.
- * @property {string[]} bundles Bundle names.
- * @property {string[]} omit Closure paths the consumer supplies itself.
+ * @property {string[]} packages
+ * @property {string[]} bundles
+ * @property {string[]} omit
  */
 
 /**
  * @typedef {object} UnmatchedPath
- * @property {string} bundle The bundle that authored the prefix.
- * @property {string} path The prefix that matched nothing.
+ * @property {string} bundle
+ * @property {string} path
  */
 
 /**
  * @typedef {object} Resolved
- * @property {string[]} include Sorted prefixes the vendor tree is filtered to.
- * @property {string[]} missing Selected names that do not exist at this ref.
- * @property {UnmatchedPath[]} unmatched Bundle paths matching nothing at this ref.
- * @property {string[]} warnings Messages for the human, phrased for them.
+ * @property {string[]} include
+ * @property {string[]} missing
+ * @property {UnmatchedPath[]} unmatched
+ * @property {string[]} warnings
  */
 
 /**
- * Resolve a selection to an `include` at one bank commit.
- *
- * Two things can fail to resolve, and both are hard errors under `strict`,
- * because silently dropping content the consumer subscribed to turns a manifest
- * problem into a build error three steps later. `--check` resolves
- * non-strictly instead, so it can *report* that a bump would break rather than
- * refusing to look.
- *
- * A selected **package name** that no longer exists is `missing`. A **bundle
- * path** that matches nothing at the ref is `unmatched`, and it is the only way
- * a selection can go stale while still looking valid: a bundle path is a
- * literal prefix, the one un-derived surface in the mechanism. A package is
- * looked up by name in the index above and so follows a rename or a directory
- * move upstream for free; a bundle path pointing at a directory somebody
- * reorganised just quietly stops delivering files.
- *
  * @param {string} sha
  * @param {Selection} selection
  * @param {{ strict?: boolean }} [options]
@@ -544,12 +427,6 @@ export function resolveInclude(sha, selection, { strict = true } = {}) {
 }
 
 /**
- * Unmatched prefixes as one human-readable list, each attributed to its bundle.
- *
- * Exported so `--check` reports them in the same words the sync refuses in:
- * the two are describing one condition, and a reader who has just read the
- * check should recognise the sync's abort rather than re-diagnose it.
- *
  * @param {UnmatchedPath[]} unmatched
  * @returns {string}
  */

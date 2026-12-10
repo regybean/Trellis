@@ -1,12 +1,3 @@
-/**
- * Ingest progress reader — service (integration) test.
- *
- * Drives the real `tailIngestProgress` generator against a real Redis Stream,
- * seeded through the real `createIngestProgressWriter` (so the sole-`xAdd` + rolling
- * TTL producer is exercised on the way in). The tRPC subscription wrapping is not
- * tested e2e — the generator body is the contract. The reader never self-closes
- * (no per-Job terminal on this stream), so every drain is bounded by an abort.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { redis } from '@acme/redis';
@@ -20,9 +11,6 @@ import {
 import { cleanupTestData } from '../../utils/test-context';
 
 const userId = 'user-1';
-// The destination Data Source rides on every progress event now. These suites
-// exercise the stream, not ownership, so a fixed id is enough — nothing here
-// reads `data_source`.
 const DATA_SOURCE_ID = '11111111-1111-4111-8111-111111111111';
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -34,11 +22,6 @@ async function waitFor(predicate: () => boolean, timeoutMs = 2000) {
   }
 }
 
-// Drive the reader from a given cursor until it has re-emitted `until` entries,
-// then abort so the (never-self-closing) generator returns. A safety timeout keeps
-// a missed expectation from hanging the suite. The cursor is the reader's options
-// object: `sinceId` is the fresh-mount snapshot cursor, `lastEventId` the reconnect
-// cursor (which takes precedence) — see tailIngestProgress.
 async function drainFromCursor(
   cursor: { lastEventId?: string | null; sinceId?: string | null },
   until: number,
@@ -77,7 +60,6 @@ describe('tailIngestProgress (integration)', () => {
     await writer.done('u1', 'a.pdf');
     await writer.failed('u2', 'b.pdf', 'bad file');
 
-    // A cursor of '0-0' resumes from the head, so a seed-then-drain sees everything.
     const out = await drainFromCursor({ sinceId: '0-0' }, 5);
 
     expect(out.map((entry) => entry.event.stage)).toEqual([
@@ -115,9 +97,6 @@ describe('tailIngestProgress (integration)', () => {
     });
     await writer.queued('u1', 'a.pdf');
 
-    // Force the TTL to decay near expiry, then append again: a rolling TTL must
-    // refresh the countdown, not leave the stream to die on the old clock. (A
-    // non-rolling writer, or a lost `expire`, would leave the TTL at ~5s.)
     await redis.expire(key, 5);
     expect(await redis.ttl(key)).toBeLessThanOrEqual(5);
 
@@ -140,8 +119,6 @@ describe('tailIngestProgress (integration)', () => {
     await writer.stage('u1', 'a.pdf', 'embedding');
     await writer.done('u1', 'a.pdf');
 
-    // Resuming from the last-seen id (via `lastEventId`) re-reads neither queued
-    // nor parsing — and `lastEventId` takes precedence over any `sinceId`.
     const resumed = await drainFromCursor(
       { lastEventId: lastId, sinceId: '0-0' },
       2,
@@ -153,8 +130,6 @@ describe('tailIngestProgress (integration)', () => {
   });
 
   it('a fresh mount resumes strictly after the snapshot lastId', async () => {
-    // Mirrors the client's cold-mount: fold the retained stream, take its lastId,
-    // then tail from it — prior stages are seeded from the snapshot, not replayed.
     const writer = createIngestProgressWriter(userId, {
       jobId: 'job-s',
       dataSourceId: DATA_SOURCE_ID,
@@ -176,9 +151,6 @@ describe('tailIngestProgress (integration)', () => {
   });
 
   it('is immune to app-clock skew — a future Date.now() no longer drops events', async () => {
-    // The old fresh-mount cursor was `${Date.now()}-0`; under podman-VM clock skew
-    // that landed in Redis' future and dropped every real stage event. The cursor
-    // is now a real stream id, so even a wildly skewed app clock changes nothing.
     const skew = vi
       .spyOn(Date, 'now')
       .mockReturnValue(Date.now() + 60 * 60 * 1000);
@@ -207,7 +179,6 @@ describe('tailIngestProgress (integration)', () => {
     await drained;
     skew.mockRestore();
 
-    // Under the old Date.now() cursor `out` would be empty here.
     expect(out.map((entry) => entry.event.stage)).toEqual(['queued', 'done']);
   });
 });

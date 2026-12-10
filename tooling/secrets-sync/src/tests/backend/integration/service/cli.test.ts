@@ -1,12 +1,3 @@
-/**
- * The CLI as the shell scripts see it: exit codes, the shape of each output,
- * and the refusals. That is the contract of a command-line program, so it is
- * exercised as one — the rules underneath have their own unit tests.
- *
- * The prompt blocks matter most here. The shell decides whether to ask by
- * testing whether the block is empty, so "reported as unchanged" and "written
- * as an empty file" are the same statement.
- */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// src/tests/backend/integration/service -> repo root is seven levels up.
 const repoRoot = resolve(here, '../../../../../../../');
 const cli = join(repoRoot, 'tooling/secrets-sync/src/cli.ts');
 
@@ -49,7 +39,6 @@ function run(args: string[]): Run {
   };
 }
 
-/** Write the three inputs a pull works from, and plan against them. */
 function planPull({
   env,
   vault,
@@ -100,8 +89,6 @@ describe('plan-pull', () => {
     });
     expect(result.status).toBe(0);
     expect(extras).toBe('');
-    // PRIVATE_KEY is empty on both sides. It used to report as differing here
-    // on every run, because absence and emptiness read as the same value.
     expect(differing).toBe('');
   });
 
@@ -176,7 +163,6 @@ describe('apply-pull', () => {
       join(dir, 'vault.json'),
       '--prefer-source',
     ]);
-    // A vault key is data, whatever characters it holds: no crash, no refusal.
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('ODD"KEY');
     expect(result.stderr).toContain('using vault values only');

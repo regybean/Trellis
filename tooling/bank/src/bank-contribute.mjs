@@ -1,32 +1,5 @@
 #!/usr/bin/env node
 // @ts-check
-/**
- * Bank contribute — the guarded back-flow path, consumer to bank.
- *
- * Diffs a path against the bank content this repo last merged, refuses anything
- * absent from the manifest's `contributable` allowlist, scans the diff with
- * gitleaks, shows the human the whole thing, and opens a PR on the bank only
- * after they confirm in writing.
- *
- * It never runs automatically, and there is no flag to skip the confirmation.
- * Pulling from a public bank is always safe; contributing the other way is the
- * constrained direction, and it stays a decision a human makes while reading
- * the diff. `contributable` is empty by default, so this refuses everything
- * until someone puts a path in it — forgetting to maintain the list fails
- * closed, which is the correct direction.
- *
- * The allowlist is a human's judgement, not a rule the machine can infer.
- * **Layer is not the test:** a `shared/` package can still be domain-tied, and
- * gitleaks catches credentials, not client context — it will not flag an
- * internal ticket number or a client domain term in a comment. See docs/bank.md.
- *
- * Usage:
- *   node tooling/bank/src/bank-contribute.mjs <path> [<path>...]   # or: pnpm bank:contribute
- *
- * Exit codes:
- *   0  the PR was opened, or there was nothing to contribute
- *   1  refused, aborted, or failed — nothing was opened
- */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -54,20 +27,9 @@ import {
 
 const EXIT_ERROR = 1;
 
-/**
- * What the human types to proceed. A whole word rather than `y`, so that no
- * stray keystroke and no `yes |` in front of the command can publish code by
- * accident.
- */
 const CONFIRMATION = 'contribute';
 
 /**
- * The paths named on the command line.
- *
- * Options are rejected wholesale rather than ignored, so that a `--yes` picked
- * up from some other tool fails loudly here instead of looking like it worked.
- * There is deliberately no such flag.
- *
  * @param {string[]} args
  * @returns {string[]}
  */
@@ -89,9 +51,6 @@ function requestedPaths(args) {
 }
 
 /**
- * The allowlist gate. Runs before anything is fetched, cloned or scanned, so a
- * refusal costs nothing and reaches the network with nothing.
- *
  * @param {string[]} paths
  * @param {import("./lib/bank.mjs").Manifest} manifest
  */
@@ -128,14 +87,6 @@ function assertContributable(paths, manifest) {
 }
 
 /**
- * The bank commit this repo's vendored content actually sits on.
- *
- * The baseline is the merge base of `HEAD` and the vendor branch — the last
- * vendor commit merged in, not the vendor tip, so a sync that has been run but
- * not merged does not turn into a patch that reverts the bank. That vendor
- * commit records the bank sha it was built from, which is the commit the PR
- * branch is cut from, so the patch applies to the bank by construction.
- *
  * @returns {{ base: string, bankSha: string }}
  */
 function patchBase() {
@@ -161,11 +112,6 @@ function patchBase() {
 }
 
 /**
- * The diff to send upstream: this repo's committed state at `paths` against the
- * bank content it merged. Committed only — a patch that opens a public PR
- * should come from history, not from whatever happens to be in the working
- * tree, so an uncommitted edit is an error rather than a silent inclusion.
- *
  * @param {string} base
  * @param {string[]} paths
  * @returns {string}
@@ -193,12 +139,6 @@ function buildPatch(base, paths) {
 }
 
 /**
- * Scan the outgoing diff for secrets, and refuse to continue without a scanner.
- *
- * `pnpm gitleaks` degrades to a warning when the binary is missing, because CI
- * enforces it there. Here it is the last automated check before code leaves a
- * private repo for a public one, so a missing scanner is a refusal.
- *
  * @param {string} root
  * @param {string} patch
  */
@@ -241,10 +181,6 @@ function scanPatch(root, patch) {
 }
 
 /**
- * Show the human what would be published and make them type the word. Reads a
- * line rather than a keypress, and takes nothing but the exact word, so the
- * decision has to be made deliberately.
- *
  * @param {string[]} paths
  */
 async function confirm(paths) {
@@ -273,13 +209,6 @@ async function confirm(paths) {
 }
 
 /**
- * Commit the patch onto a branch cut from the bank commit this repo merged, push
- * it, and open the PR.
- *
- * The clone is a throwaway. It is left on disk when the push fails, because at
- * that point it holds the only copy of the prepared commit and the human needs
- * it to push somewhere they can write.
- *
  * @param {object} args
  * @param {import("./lib/bank.mjs").Manifest} args.manifest
  * @param {string} args.bankSha
@@ -288,7 +217,6 @@ async function confirm(paths) {
  */
 function openPullRequest({ manifest, bankSha, paths, patch }) {
   const head = git(['rev-parse', '--short', 'HEAD']);
-  // `requestedPaths` refuses an empty list, so there is always a first path.
   const first = at(paths, 0, 'contributed path');
   const branch = `contribute/${first.replace(/[^A-Za-z0-9._-]+/g, '-')}-${head}`;
   const base = defaultBranch(manifest.upstream);
@@ -388,8 +316,6 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  // Every abort path lands here before anything is pushed, so a failure always
-  // leaves the bank untouched.
   if (!(error instanceof BankError)) throw error;
   console.error(`bank:contribute: ${error.message}`);
   process.exit(EXIT_ERROR);

@@ -1,27 +1,4 @@
-/**
- * The env-hydration rule, as a function over values.
- *
- * Given what `global-setup` published for a suite's infra and the logical Redis
- * DB that suite was allocated, `hydrateEnv` returns the `process.env` entries a
- * test worker should carry. It writes nothing: the assignment belongs to the
- * caller, which is `./hydrate-env` — the setupFile that runs it on import.
- *
- * Keeping the decision separate from the write is what makes it assertable. As
- * a top-level side effect, the only handle a test had on the Redis allocation
- * or the url rewrite was import order, and import order is not a thing a test
- * can vary.
- */
-
-/**
- * The inputs the rule reads, named rather than positional so a caller can't
- * transpose the injected record and the DB number.
- */
 export interface HydrateEnvInput {
-  /**
-   * The merged connection env `global-setup` published as one `infraEnv`
-   * record. Typed as `process.env` is, rather than as `Record<string, string>`:
-   * it crosses a process boundary, so the empty and absent cases are real.
-   */
   infraEnv: Readonly<Record<string, string | undefined>>;
   /**
    * `TEST_REDIS_DB` — the suite's dedicated Redis logical DB, when it has one.

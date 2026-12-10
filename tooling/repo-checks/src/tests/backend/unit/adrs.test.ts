@@ -1,15 +1,3 @@
-/**
- * ADR hygiene, rule by rule.
- *
- * These were reachable only as a subprocess against a real git repo, because
- * the checker ran `git ls-files` at module load — so even the numbering rules,
- * which are arithmetic over filenames, needed a repo on disk. Here the file list
- * is a list, and existence is a predicate.
- *
- * ADR filenames are *built*, never written as literals: this file is itself
- * scanned by the checker in the real gate run, and a literal fixture path would
- * read there as a citation of an ADR that does not exist.
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -24,15 +12,12 @@ import {
 
 const ADR_DIR = 'docs/adr';
 
-/** `0001-a-decision.md`, assembled. */
 const adr = (number: number, slug: string) =>
   `${String(number).padStart(4, '0')}-${slug}.md`;
 
-/** A minimal valid ADR body: a title, then the status line under it. */
 const body = (title: string, status = 'accepted') =>
   `# ${title}\n\n**Status:** ${status}\n\nBecause of a trade-off worth recording.\n`;
 
-/** Existence as a predicate over a set of repo-relative paths. */
 const only = (...paths: string[]) => {
   const present = new Set(paths);
   return (rel: string) => present.has(rel);
@@ -244,7 +229,6 @@ describe('every ADR citation resolves', () => {
   });
 
   it('judges a markdown link by its own file only, never the root', () => {
-    // The same path a comment may cite either way round is dead in a link.
     const [error] = validateCitations(
       'docs/agents/some-guide.md',
       `See [the decision](${ADR_DIR}/${target}).\n`,
@@ -255,8 +239,6 @@ describe('every ADR citation resolves', () => {
   });
 
   it('judges a template by where it renders, not where it lives', () => {
-    // Four levels up escapes the repo from where the template *sits*; it is
-    // correct for where the generator writes it.
     expect(
       validateCitations(
         'turbo/generators/templates/GLOSSARY.md.hbs',

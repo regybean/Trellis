@@ -20,11 +20,6 @@ const serverOnlyEmpty = createRequire(import.meta.url)
   .resolve('server-only')
   .replace(/index\.js$/, 'empty.js');
 
-// Vite side of the stub — covers code that Vite/rollup transforms (client build
-// keeps the throwing default so accidental server imports in client code are
-// still caught; every non-client environment gets the empty stub). Nitro's dev
-// server runtime loads externalized node_modules natively, *outside* this
-// pipeline, so it needs the `alias` on the nitro() plugin below as well.
 const stubServerOnly = (): Plugin => {
   const stubId = '\0server-only-stub';
   return {
@@ -48,19 +43,6 @@ const stubServerOnly = (): Plugin => {
   };
 };
 
-// The shared feature env schemas use `@t3-oss/env-nextjs`, which validates
-// client/shared vars against `process.env` when each feature's `env` module
-// loads. Next.js statically inlines `process.env.NEXT_PUBLIC_*` into the browser
-// bundle; Vite does not (it exposes vars via `import.meta.env`), so in the client
-// those reads are `undefined` and the schemas throw on import — billing's
-// NEXT_PUBLIC_STRIPE_* (client) and chat/ingest's NEXT_PUBLIC_WEBAPP (shared).
-// Every feature TRPCProvider imports its `env`, so the throw crashes the
-// whole __root tree and silently kills hydration (inputs/buttons stay in their
-// initial disabled state). Mirror Next's inlining here so the shared packages
-// can stay framework-neutral on `process.env`: replace each public
-// `process.env.<KEY>` with its literal value in the client bundle. Server secrets
-// (DB_*, REDIS_URL, STRIPE_SECRET_KEY) are left to read real `process.env` on the
-// server — they are never inlined and never reach the browser.
 const publicEnvDefine = Object.fromEntries(
   Object.entries(process.env)
     .filter(
@@ -70,13 +52,8 @@ const publicEnvDefine = Object.fromEntries(
 );
 
 export default defineConfig({
-  // Expose the shared NEXT_PUBLIC_* env (reused from the Next.js app) to the
-  // client bundle.
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
-  // Inline public env into the client bundle (see publicEnvDefine above), plus
-  // the deploy-target selector so env.ts's
-  // `resolveAppEnv(process.env.APP_ENV)` resolves in the client bundle too
-  // (@acme/env ADR 0001 §2). Unset → '' → the `development` base.
+  // See packages/platform/env/docs/adr/0001-one-env-factory-per-slice.md
   define: {
     ...publicEnvDefine,
     'process.env.APP_ENV': JSON.stringify(process.env.APP_ENV ?? ''),
@@ -112,11 +89,6 @@ export default defineConfig({
     // (via @acme/rag) dynamically imports puppeteer in its optional PdfGenerator
     // path, which we never call — Rollup still tries to resolve it and fails.
     // Externalize puppeteer so it stays an unbundled (absent) import.
-    //
-    // `plugins`: register the app-owned telemetry bootstrap as a Nitro startup
-    // plugin (initializes the OTel SDK at the server boundary — ADR 0023).
-    // Registered explicitly by absolute path rather than relying on Nitro's
-    // `plugins/` auto-scan, whose scan root is ambiguous under TanStack Start.
     nitro({
       // The nitro dev runtime loads externalized node_modules natively, so
       // `server-only`'s throwing `index.js` runs before any Vite plugin (the

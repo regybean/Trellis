@@ -1,16 +1,7 @@
-/**
- * The command line, asserted as a function over an argv.
- *
- * Parsing used to read `process.argv` and exit from inside itself, so "what
- * does this argv mean" could only be answered by launching the whole tool. It
- * returns a result now, and these are the answers: what is a target, what is a
- * filter, and what makes the run a usage error before anything is collected.
- */
 import { describe, expect, it } from 'vitest';
 
 import { parseArguments } from '../../../flags';
 
-/** The parse, or the message it refused with — whichever the case is about. */
 function parsed(...argv: string[]) {
   const result = parseArguments(argv);
   if (!result.ok) throw new Error(`refused: ${result.message}`);
@@ -31,8 +22,6 @@ describe('the argv names the targets', () => {
   });
 
   it('reads that separator between a target and a flag too', () => {
-    // `pnpm test:inventory chat -- --kind unit` puts it mid-argv, where
-    // parseArgs would otherwise read the flags after it as more targets.
     expect(parsed('chat', '--', '--kind', 'unit').targets).toEqual(['chat']);
   });
 });
@@ -86,8 +75,6 @@ describe('the argv can be a usage error', () => {
   });
 
   it('says so as a returned result, not by exiting', () => {
-    // The whole point: a bad argv is a value the caller can inspect. If parsing
-    // exited, this test could not run at all.
     expect(parseArguments(['--nope'])).toMatchObject({ ok: false });
   });
 });

@@ -1,24 +1,3 @@
-/**
- * useChat — integration/hooks.
- *
- * Drives the REAL useChat hook through a real QueryClient with the network
- * faked at the HTTP boundary (MSW via trpcMsw). Asserts returned state.
- *
- * SUBSCRIPTION CONSTRAINT: MSW cannot drive a tRPC SSE subscription in jsdom —
- * an enabled reader only ever transitions `connecting → error`, never
- * delivering `onData` deltas/terminals or a clean `idle` close. So the split
- * is:
- *   - The control-plane MUTATIONS (`chat.send` / `chat.stop` / `chat.reconcileTurn`)
- *     ARE MSW-interceptable, so their contract is asserted here.
- *   - Streaming OUTCOMES (token append, `done`/`cancelled`/`error` terminals)
- *     cannot be asserted and live in chat-assistant.test.tsx as documented notes.
- * The orphan path is the one seam that bridges both: the jsdom subscription's
- * natural unrecoverable `error` closes the reader with no terminal, which the
- * hook treats as an orphan — so `chat.reconcileTurn` + its refund toast DO run
- * and are asserted here through the real `<ToastContainer />`.
- * Paths that open the reader use `onUnhandledRequest: 'bypass'` so the SSE
- * request itself does not fail the strict MSW server.
- */
 import { useQueryClient } from '@tanstack/react-query';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
@@ -45,12 +24,7 @@ const historyMsg = (text: string): SelectMessageSchema => ({
 const renderUseChat = (sessionId = SESSION_ID) =>
   renderHook(() => useChat(sessionId), { wrapper: Providers });
 
-// ── Group 1: loading / history path ───────────────────────────────────────
-// All tests here need only chat.get — MSW is strict so unhandled requests fail.
 describe('useChat – history loading', () => {
-  // Every mount fires the resume probe (chat.inflightTurn). Register an idle
-  // default (no Turn in flight) so it never counts as an unhandled request; a
-  // resume-specific test can override it per-case.
   const server = setupServer(
     trpcMsw.chat.inflightTurn.query(() => ({ turnId: null })),
   );
@@ -103,14 +77,7 @@ describe('useChat – history loading', () => {
   });
 });
 
-// ── Group 2: optimistic send (pure-client state, bypass subscription) ─────
-// send() writes synchronous optimistic state before the subscription fires.
-// `onUnhandledRequest: 'bypass'` silences the EventSource-not-a-constructor
-// error that comes from the subscription attempting to open in jsdom.
 describe('useChat – optimistic send', () => {
-  // Every mount fires the resume probe (chat.inflightTurn). Register an idle
-  // default (no Turn in flight) so it never counts as an unhandled request; a
-  // resume-specific test can override it per-case.
   const server = setupServer(
     trpcMsw.chat.inflightTurn.query(() => ({ turnId: null })),
   );
@@ -160,19 +127,12 @@ describe('useChat – optimistic send', () => {
     act(() => result.current.send('First'));
     const countAfterFirst = result.current.messages.length;
 
-    // Second send while isLoading (subscription.status === 'connecting') → no-op.
     act(() => result.current.send('Second'));
     expect(result.current.messages.length).toBe(countAfterFirst);
   });
 });
 
-// ── Group 3: pure-client validation (no network needed) ───────────────────
-// Message-too-long path never sets queryInput so no subscription fires.
-// Strict onUnhandledRequest ensures no stray request leaks.
 describe('useChat – message length validation', () => {
-  // Every mount fires the resume probe (chat.inflightTurn). Register an idle
-  // default (no Turn in flight) so it never counts as an unhandled request; a
-  // resume-specific test can override it per-case.
   const server = setupServer(
     trpcMsw.chat.inflightTurn.query(() => ({ turnId: null })),
   );
@@ -189,9 +149,6 @@ describe('useChat – message length validation', () => {
     const longText = 'a'.repeat(MAX_MESSAGE_LENGTH + 1);
     act(() => result.current.send(longText));
 
-    // `messages` now derives from the reactive chat.get cache; the validation
-    // path writes it without a co-incident React setState, so the re-render
-    // lands on the next microtask — observe via waitFor.
     await waitFor(() => {
       const errorMsg = result.current.messages.find(
         (m) => m.error && m.role === 'assistant',
@@ -227,15 +184,10 @@ describe('useChat – message length validation', () => {
 
     act(() => result.current.send('b'.repeat(MAX_MESSAGE_LENGTH + 1)));
 
-    // No subscription started, so isLoading must remain false.
     expect(result.current.isLoading).toBe(false);
   });
 });
 
-// ── Group 4: durable-stream control plane (send / stop / reconcile) ────────
-// The T4 mutations are MSW-interceptable, so their contract is asserted through
-// the real hook. The reader is opened as a side effect; `bypass` lets its SSE
-// request through without failing the server.
 const sendAccepted = () =>
   trpcMsw.chat.send.mutation(() => ({
     status: 'accepted' as const,
@@ -244,8 +196,6 @@ const sendAccepted = () =>
 const sendAlreadyInflight = () =>
   trpcMsw.chat.send.mutation(() => ({ status: 'alreadyInflight' as const }));
 
-// Render useChat alongside the tRPC list query key + QueryClient so the
-// optimistic sidebar cache can be inspected without a network round-trip.
 const renderChat = () =>
   renderHook(
     () => {
@@ -258,9 +208,6 @@ const renderChat = () =>
   );
 
 describe('useChat – control plane', () => {
-  // Every mount fires the resume probe (chat.inflightTurn). Register an idle
-  // default (no Turn in flight) so it never counts as an unhandled request; a
-  // resume-specific test can override it per-case.
   const server = setupServer(
     trpcMsw.chat.inflightTurn.query(() => ({ turnId: null })),
   );
@@ -272,8 +219,6 @@ describe('useChat – control plane', () => {
     server.use(
       trpcMsw.chat.get.query(() => []),
       sendAccepted(),
-      // The jsdom reader closes with an error → the owned Turn reconciles; hand
-      // it a clean response so the post-assertion settle stays quiet.
       trpcMsw.chat.reconcileTurn.mutation(() => ({ refunded: true })),
     );
 
@@ -284,11 +229,8 @@ describe('useChat – control plane', () => {
 
     act(() => result.current.chat.send('Hello'));
 
-    // The send-gate closes immediately (mutation pending → reader open) so the
-    // user cannot fire a duplicate Turn; the input stays editable regardless.
     expect(result.current.chat.isSending).toBe(true);
 
-    // Optimistic Conversation prepended to the sidebar cache titled "New chat".
     const list = result.current.queryClient.getQueryData<
       SelectConversationSummary[]
     >(result.current.listKey);
@@ -310,8 +252,6 @@ describe('useChat – control plane', () => {
 
     act(() => result.current.chat.send('Hello'));
 
-    // Sending, with the message shown exactly once — no duplicate optimistic
-    // user Message, i.e. the hook attaches rather than re-sending.
     expect(result.current.chat.isSending).toBe(true);
     expect(
       result.current.chat.messages.filter(
@@ -319,8 +259,6 @@ describe('useChat – control plane', () => {
       ),
     ).toHaveLength(1);
 
-    // When the attached reader later closes, an attached-only client owns no
-    // Turn, so it must NOT reconcile/refund — no toast, unlike the orphan case.
     await waitFor(() => expect(result.current.chat.isSending).toBe(false));
     expect(screen.queryByText(/credits have been refunded/i)).toBeNull();
   });
@@ -345,7 +283,6 @@ describe('useChat – control plane', () => {
 
     act(() => result.current.chat.stop());
 
-    // chat.stop resolves → the hook settles the Turn → the send-gate reopens.
     await waitFor(() => expect(result.current.chat.isSending).toBe(false));
   });
 
@@ -363,9 +300,6 @@ describe('useChat – control plane', () => {
 
     act(() => result.current.chat.send('Hello'));
 
-    // The jsdom reader closes with an unrecoverable error and no terminal — an
-    // orphan. The hook fires chat.reconcileTurn and surfaces the refund toast,
-    // asserted as DOM text through the real <ToastContainer />.
     expect(
       await screen.findByText(
         /credits have been refunded/i,

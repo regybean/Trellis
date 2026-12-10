@@ -6,13 +6,6 @@ import { toast } from 'react-toastify';
 import { useTRPC } from '../trpc/react';
 import { useBillingRedirect } from './use-billing-redirect';
 
-/**
- * Admin Stripe test panel: create a demo Checkout session and exercise the
- * tier-gated test procedures. Composes the Billing redirect module
- * (use-billing-redirect.ts) for the create-session → toast → navigate flow and
- * its typed billing-error → toast mapping, reusing that same mapping for the
- * feature-test failures. Keeps `StripeTesting` UI-only.
- */
 export function useStripeTesting() {
   const trpc = useTRPC();
   const redirect = useBillingRedirect({

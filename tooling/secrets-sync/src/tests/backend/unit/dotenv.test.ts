@@ -1,7 +1,3 @@
-/**
- * The file format. One parser, one serializer, and they are inverses — which is
- * the fix for pull and push having disagreed about escaping.
- */
 import { describe, expect, it } from 'vitest';
 
 import { parseEnvFile, serializeEnv } from '../../../dotenv';

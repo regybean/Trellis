@@ -7,9 +7,6 @@ interface EmptyStateProps {
   description: string;
 }
 
-// Shown in place of the message list when a Conversation has no messages yet:
-// the centered greeting that replaced the old seeded first assistant message.
-// The app's pageTitle / pageDescription live here rather than in a top hero.
 export function EmptyState({ title, description }: EmptyStateProps) {
   return (
     <div

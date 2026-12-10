@@ -1,29 +1,3 @@
-/**
- * `pnpm test:inventory <app>` — the closure an app expands to, against this
- * repo rather than a sandbox.
- *
- * The package-target cases live in inventory.test.ts, in a throwaway workspace,
- * because naming a package needs no graph. An app target does: it expands
- * through `pnpm ls` over the installed workspace, which a sandbox has no cheap
- * way to fake without also faking the thing under test. So this file runs the
- * real CLI over the real graph.
- *
- * The subsetting assertion is why it earns its keep. The slim app is the repo's
- * claim that a no-auth/no-billing subset really does drop those slices from the
- * graph; comparing its inventory with the full app's makes that claim
- * observable instead of asserted. It has already paid for itself — writing it
- * surfaced an unused `@acme/auth` devDependency on chat and ingest that was
- * pulling auth into every slim closure.
- *
- * Cost: three collections of most of the repo. They run concurrently in
- * `beforeAll` and share one result each, so the file is roughly one and a half
- * full inventories of wall time — real, but bounded, and the only place the
- * subsetting claim is checked at all.
- *
- * Nothing here asserts a test count or a literal test name. Counts move every
- * week; which *packages* a deployable's suite covers is the contract.
- */
-
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -40,22 +14,8 @@ const run = promisify(execFile);
 const root = repoRoot();
 const CLI = join(root, 'tooling/test-inventory/src/cli.ts');
 
-/** Slices the slim subset is meant to leave out. */
 const SUBSET_EXCLUDES = ['@acme/auth', '@acme/billing', '@acme/subscriptions'];
 
-/**
- * The pair compared, derived from the graph rather than named.
- *
- * The claim needs two apps whose closures differ by *exactly* the subset: one
- * carrying all three slices, one carrying none, and otherwise as alike as the
- * workspace allows. Every part of that is a graph question, so it is asked of
- * the graph — apps are consumer identity, and a test that named this repo's
- * would be asserting the claim only for the apps that happen to be here.
- *
- * The pair with the smallest symmetric difference wins, so the comparison is
- * the honest one when a workspace holds several of each. Names break a tie, so
- * the choice is stable across runs.
- */
 function appPair() {
   const apps = workspaceApps(root)
     .map((app) => ({
@@ -75,8 +35,6 @@ function appPair() {
         .map((slim) => ({
           full,
           slim,
-          // How many packages the two closures disagree about — the size of
-          // their symmetric difference, and the tie-break below.
           packagesDiffering: [...full.closure, ...slim.closure].filter(
             (pkg) => full.closure.has(pkg) !== slim.closure.has(pkg),
           ).length,
@@ -91,7 +49,6 @@ const pair = appPair();
 const hasAppPair = pair !== undefined;
 const NEEDS_APP_PAIR = `skipped: needs one app whose closure carries ${SUBSET_EXCLUDES.join(', ')} and one that carries none of them — this workspace has no such pair`;
 
-/** A describe that names the content it wanted when it skips. */
 function describeApps(name: string, suite: () => void) {
   describe.skipIf(!hasAppPair)(
     hasAppPair ? name : `${name} — ${NEEDS_APP_PAIR}`,
@@ -99,11 +56,6 @@ function describeApps(name: string, suite: () => void) {
   );
 }
 
-/**
- * The parent vitest advertises itself through `VITEST_*`; the nested ones the
- * CLI spawns must not inherit that and mistake themselves for workers of this
- * run.
- */
 function childEnv() {
   return Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith('VITEST')),
@@ -124,15 +76,6 @@ async function collect(...targets: string[]) {
   return stdout;
 }
 
-/**
- * The inventory with each run of bullets sorted.
- *
- * `vitest list` makes no promise about the order it reports a suite's tests in,
- * and two runs of the same target do come back shuffled within a group. What is
- * being compared here is target resolution, not vitest's collection order, so
- * the ordering that is genuinely the tool's — headings, grouping, counts —
- * stays where it is and only the bullets are normalised.
- */
 function stable(inventory: string) {
   const out: string[] = [];
   let bullets: string[] = [];
@@ -147,7 +90,6 @@ function stable(inventory: string) {
   return [...out, ...bullets.sort()].join('\n');
 }
 
-/** The `### ` package headings, without their counts, in printed order. */
 function packages(inventory: string) {
   return inventory
     .split('\n')
@@ -160,8 +102,6 @@ let slimShort: string;
 let slimScoped: string;
 
 beforeAll(async () => {
-  // Three collections of most of the repo: not worth paying for a run whose
-  // every case is skipped.
   if (!hasAppPair) return;
 
   [full, slimShort, slimScoped] = await Promise.all([
@@ -176,12 +116,6 @@ describeApps('an app target expands to its whole workspace closure', () => {
     expect(packages(slimShort)).toContain('@acme/chat');
   });
 
-  // A dev-only edge is still an edge of the closure, and the one this CLI can
-  // see is @acme/test-utils: every app reaches it as a devDependency, and it
-  // is exactly the kind of edge a production-only closure would drop. The case
-  // was unobservable for as long as the package had no tests of its own —
-  // the inventory lists packages that *collect*, and a package with nothing
-  // filed collects nothing.
   it('reaches the tooling an app only needs to run its tests', () => {
     expect(packages(slimShort)).toContain('@acme/test-utils');
   });

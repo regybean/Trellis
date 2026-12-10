@@ -1,21 +1,3 @@
-/**
- * The kernel against this repo, rather than a fixture — the answers every
- * script will consume have to be true of the workspace they actually run in.
- *
- * The subjects are DERIVED from the workspace, never named: the app under test
- * is whichever `apps/` holds, and every claim is one any checkout's closure can
- * satisfy. A suite naming this repo's apps and slices asserted the coupling the
- * graph exists to remove, and failed in a workspace that took a different
- * selection of packages.
- *
- * That rules one claim out of this file rather than rephrasing it. "A slim app
- * declares no `billing` because its graph carries no billing slice" is a fact
- * about *these* apps' dependencies, and nothing derived stands in for it: every
- * generic form of it restates the union this file is asking about, so it holds
- * by construction and asserts nothing. Union semantics are pinned over
- * controlled inputs in `unit/closure.test.ts` instead; the slim/full claim is
- * the app layer's to make.
- */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -39,11 +21,6 @@ import {
 
 const root = repoRoot();
 const apps = workspaceApps(root);
-/**
- * The app the closure claims are asked of — the first this workspace holds, and
- * an empty list in one that holds none, which makes those claims vacuous rather
- * than a failure.
- */
 const target = apps.slice(0, 1).map((app) => app.name);
 const closure = closurePackages(root, target);
 const infra = closureInfra(root, target);
@@ -56,9 +33,6 @@ const scriptNames = (pkg: WorkspacePackage) =>
 
 describe('the workspace directories', () => {
   it('are exactly what pnpm-workspace.yaml declares', () => {
-    // Exclusions (`!apps/docs`) are dropped, not turned into directories: they
-    // name something that is not a package, so they contribute no place to look
-    // for one.
     const declared = parseWorkspaceGlobs(
       readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8'),
     )
@@ -80,7 +54,6 @@ describe('the workspace packages', () => {
     const packages = workspacePackages(root);
     const names = packages.map((pkg) => pkg.name);
 
-    // The package doing the reading is in the workspace it reads.
     expect(names).toContain('@acme/workspace-graph');
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     expect(packages.every((pkg) => pkg.declaredName === pkg.name)).toBe(true);
@@ -91,7 +64,6 @@ describe('the workspace packages', () => {
 
     for (const app of apps) {
       expect(names).toContain(app.name);
-      // The token a human types for it — the unscoped tail — names it back.
       expect(resolveToken(unscoped(app.name), apps, 'app').rel).toBe(app.rel);
     }
   });
@@ -131,8 +103,6 @@ describe('what the closure declares about provisioning it', () => {
 
     expect(discovered.map((profile) => profile.name)).toEqual(infra);
 
-    // What gets started is a subset of that, in the same order — a prune drops
-    // candidates, it never adds one or reorders them.
     const needed = neededProfiles(discovered);
     expect(infra.filter((profile) => needed.includes(profile))).toEqual(needed);
   });

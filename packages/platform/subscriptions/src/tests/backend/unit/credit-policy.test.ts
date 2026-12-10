@@ -6,12 +6,6 @@ import type {
 } from '../../../subscription-cache';
 import { billingWindow, creditLimitFor } from '../../../credit-policy';
 
-/**
- * Domain (pure) tests for the Credit policy. No Redis, no mocks — just the
- * numbers and dates. The Redis-backed operations that read this policy are
- * covered against a real Redis in `tests/service/credits.test.ts`.
- */
-
 describe('creditLimitFor', () => {
   it.each([
     ['Basic', 250],

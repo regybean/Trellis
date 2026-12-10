@@ -22,22 +22,10 @@ interface Props {
   };
 }
 
-/**
- * App-owned admin shell (Next.js RSC). Reuses the neutral presentational pieces
- * (`UserManagement`, `StripeTesting`) and supplies the `'use server'` role
- * mutations from `~/lib/admin`. See ADR 0011.
- *
- * This page is about **other people**: user search, role promotion, billing.
- * Documents left for `/documents` when they stopped being one admin-curated
- * corpus and became a user's own content — so there is deliberately no
- * cross-user document view here at all, additive later if moderation needs one.
- */
+// ADR 0011
 export async function AdminDashboard({ searchParams }: Props) {
   const requestHeaders = await headers();
 
-  // The authoritative admin gate for this page. Middleware cannot make this
-  // call — the role is not in the session cookie and the Edge runtime has no
-  // database — so the check lives here, where the session row is readable.
   const session = await auth.api.getSession({ headers: requestHeaders });
 
   if (!session || readSessionRole(session.user) !== 'admin') {
@@ -57,7 +45,6 @@ export async function AdminDashboard({ searchParams }: Props) {
 
   return (
     <div className="mx-auto max-w-7xl px-4">
-      {/* Header */}
       <div className="mx-auto max-w-4xl text-center">
         <h1 className="text-4xl font-extrabold sm:text-5xl">Admin Dashboard</h1>
         <p className="text-muted-foreground mt-4 mb-8 text-xl">
@@ -66,7 +53,6 @@ export async function AdminDashboard({ searchParams }: Props) {
       </div>
 
       <div className="space-y-12">
-        {/* User Management */}
         <div className="space-y-6">
           <Card className="border-border shadow-sm">
             <CardHeader></CardHeader>
@@ -88,7 +74,6 @@ export async function AdminDashboard({ searchParams }: Props) {
             />
           )}
 
-          {/* Stripe Testing Section */}
           <StripeTesting />
 
           {query && managementUsers.length === 0 && (

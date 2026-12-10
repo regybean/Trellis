@@ -1,10 +1,3 @@
-/**
- * AuthStatusProvider / useAuthStatus — the client half of the app-owned auth
- * seam. Asserts observable state through a real render: what a feature reads
- * back, that it tracks the app's re-render, and that a missing provider fails
- * loudly rather than looking like "signed out". No mocks — the seam has no
- * dependencies to mock.
- */
 import type { ReactNode } from 'react';
 import { render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -43,8 +36,6 @@ describe('resolvedAuthStatus', () => {
   it('narrows userId to a string on the signed-in branch', () => {
     const status: AuthStatus = SIGNED_IN;
 
-    // The point of the union: no `?? ''` and no non-null assertion here. This
-    // body would not compile if `userId` were `string | null` when signed in.
     const id = status.isSignedIn ? status.userId.toUpperCase() : 'anonymous';
 
     expect(id).toBe('USER_123');
@@ -68,8 +59,6 @@ describe('useAuthStatus', () => {
       wrapper: wrapperFor(SIGNED_OUT),
     });
 
-    // Both are "not signed in", but only one is safe to render a signed-out UI
-    // for or to enable a viewer-scoped query against.
     expect(resolving.result.current.isSignedIn).toBe(false);
     expect(resolving.result.current.isLoaded).toBe(false);
     expect(signedOut.result.current.isSignedIn).toBe(false);
@@ -77,8 +66,6 @@ describe('useAuthStatus', () => {
   });
 
   it('re-renders a consuming feature when the app resolves the session', () => {
-    // A stand-in for the feature components that read the seam: renders the id
-    // once signed in, and the loading/anonymous states otherwise.
     function Viewer() {
       const { userId, isSignedIn, isLoaded } = useAuthStatus();
       if (!isLoaded) return <p>Loading…</p>;

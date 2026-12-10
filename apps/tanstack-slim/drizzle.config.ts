@@ -6,8 +6,7 @@ import { env } from '@acme/db/env';
 export default {
   dialect: 'postgresql',
   schema: './src/server/db/schema.ts',
-  // Connection is authored config (@acme/env ADR 0001): `@acme/db/env` resolves the profile
-  // defaults + the runtime host/port override drizzle-kit push needs.
+  // See packages/platform/env/docs/adr/0001-one-env-factory-per-slice.md
   dbCredentials: {
     host: env.DB_HOST,
     port: env.DB_PORT,
@@ -16,13 +15,9 @@ export default {
     database: env.DB_NAME,
     ssl: false,
   },
-  // Mastra namespaces its tables under a per-app schema (NEXT_PUBLIC_WEBAPP).
   schemaFilter: [process.env.NEXT_PUBLIC_WEBAPP ?? 'tanstack_slim'],
   tablesFilter: ['*'],
   out: './migrations/db',
-  // Shared with `createDb()` rather than repeated here: drizzle-kit writes the
-  // DDL from this and drizzle-orm writes the queries from the same constant, so
-  // the two cannot drift into naming columns differently. See @acme/db/casing.
   casing: DRIZZLE_CASING,
   verbose: true,
   strict: true,

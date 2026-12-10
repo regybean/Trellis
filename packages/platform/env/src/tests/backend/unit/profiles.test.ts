@@ -5,14 +5,6 @@ import { z } from 'zod/v4';
 import type { AppEnv } from '../../../app-env';
 import { secretsOnly, withProfiles } from '../../../profiles';
 
-/**
- * `withProfiles` is exercised through a real `createEnv` call, because that is
- * its contract — it is a `createFinalSchema` implementation and only means
- * anything inside one. A slice's `env.ts` is this, with real keys.
- *
- * Under vitest `shouldSkipEnvValidation()` is false, so these are "real runs"
- * unless a case stubs `npm_lifecycle_event=lint` to model a lint run.
- */
 const connection = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('localstripe'), apiBase: z.url() }),
   z.object({ mode: z.literal('real') }),
@@ -67,7 +59,6 @@ describe('withProfiles — profile resolution', () => {
     const env = sampleEnv({ runtimeEnv: { SECRET: 'shh' } });
 
     expect(env.HOST).toBe('localhost');
-    // Coerced by the schema, not carried through `runtimeEnv` as a string.
     expect(env.PORT).toBe(5444);
     expect(env.EXTENSIONS).toStrictEqual(['pdf', 'txt']);
     expect(env.SHARED_LABEL).toBe('base');
@@ -80,7 +71,6 @@ describe('withProfiles — profile resolution', () => {
     });
 
     expect(env.HOST).toBe('db.internal');
-    // Unset by the overlay — keeps the base profile's value.
     expect(env.PORT).toBe(5444);
     expect(env.SHARED_LABEL).toBe('base');
   });
@@ -100,28 +90,18 @@ describe('withProfiles — profile resolution', () => {
       runtimeEnv: { SECRET: 'shh' },
     });
 
-    // The overlay flips the discriminant; `apiBase` rides in from the base on the
-    // deep merge and the union strips it, so no dev field survives the swap.
     expect(env.CONNECTION).toStrictEqual({ mode: 'real' });
   });
 
   it('raises rather than serving a target that authored no overlay of its own', () => {
-    // `staging` is unauthored above. Inheriting the base would hand a deploy
-    // `localhost`, pass every validation, and be wrong on the first request
-    // ([ADR 0003](../../../../docs/adr/0003-a-deploy-target-authors-its-own-profile.md)).
+    // See ../../../../docs/adr/0003-a-deploy-target-authors-its-own-profile.md
     expect(() =>
       sampleEnv({ appEnv: 'staging', runtimeEnv: { SECRET: 'shh' } }),
     ).toThrow(/staging/);
   });
 });
 
-/**
- * The target-neutral slice's signature: an **empty** overlay on both deploy
- * targets. Present, so the authorship rule is satisfied; empty, so it merges to
- * nothing. This is the cheap way out for a slice whose every key is a runtime
- * mode, a TTL or a limit — nothing in it could be wrong on a deploy target
- * ([ADR 0003](../../../../docs/adr/0003-a-deploy-target-authors-its-own-profile.md)).
- */
+// See ../../../../docs/adr/0003-a-deploy-target-authors-its-own-profile.md
 function targetNeutralEnv({ appEnv = 'development' as AppEnv } = {}) {
   return createEnv({
     isServer: true,
@@ -142,7 +122,6 @@ function targetNeutralEnv({ appEnv = 'development' as AppEnv } = {}) {
   });
 }
 
-/** A shape whose every key is a credential, built by the all-secrets helper. */
 function secretsGateEnv(appEnv: AppEnv) {
   return createEnv({
     isServer: true,
@@ -163,8 +142,6 @@ describe('withProfiles — a deploy target authors its own profile', () => {
   });
 
   it('holds production to the same rule as staging', () => {
-    // `production` is authored on `sampleEnv`, so this shape drops it to make
-    // the unauthored case the one under test.
     expect(() =>
       createEnv({
         isServer: true,
@@ -199,10 +176,6 @@ describe('withProfiles — a deploy target authors its own profile', () => {
   });
 
   it('does not raise when the run cannot supply secrets, because a build is not a boot', () => {
-    // The deliberate divergence from the consumer repo that reported the
-    // incident, which raises ahead of any skip logic: this predicate is true for
-    // lint, the Next production build and non-test CI, and a run that cannot
-    // supply a secret cannot supply a deploy target's config either.
     vi.stubEnv('npm_lifecycle_event', 'lint');
 
     const env = sampleEnv({ appEnv: 'staging' });
@@ -211,15 +184,8 @@ describe('withProfiles — a deploy target authors its own profile', () => {
   });
 });
 
-/**
- * The `@acme/db` `DB_PASSWORD` shape: a value the base authors as a local
- * throwaway, which must become a demanded secret on a real target. Hoisted so
- * the literal reads as an identifier rather than an inline password
- * (`sonarjs/no-hardcoded-passwords`), the same way `@acme/db` hoists its own.
- */
 const LOCAL_THROWAWAY_SECRET = 'local-throwaway';
 
-/** The injected counterpart — what a real target supplies from the environment. */
 const INJECTED_SECRET = 'from-env';
 
 function credentialEnv({
@@ -276,8 +242,6 @@ describe('withProfiles — the config/secret line', () => {
 
     const env = sampleEnv();
 
-    // The whole point of the per-key skip: `skipValidation: true` would have
-    // returned `runtimeEnv` raw, so HOST/PORT/EXTENSIONS would all be undefined.
     expect(env.HOST).toBe('localhost');
     expect(env.PORT).toBe(5444);
     expect(env.EXTENSIONS).toStrictEqual(['pdf', 'txt']);
@@ -296,10 +260,7 @@ describe('withProfiles — env override', () => {
   });
 
   it('cannot be reached for a key the call leaves out of runtimeEnv', () => {
-    // Every slice lists every key
-    // ([ADR 0001](../../../../docs/adr/0001-one-env-factory-per-slice.md) §4),
-    // so this is the mechanism rather than a policy: profile values ride the
-    // schema, and only `runtimeEnv` is read.
+    // See ../../../../docs/adr/0001-one-env-factory-per-slice.md
     vi.stubEnv('EXTENSIONS', 'from-env');
 
     const env = sampleEnv({ runtimeEnv: { SECRET: 'shh' } });

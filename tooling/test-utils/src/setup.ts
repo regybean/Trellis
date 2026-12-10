@@ -1,24 +1,4 @@
-/**
- * Backend global-setup factory.
- *
- * `runInfraSetup(descriptors)` returns a Vitest `globalSetup` function that
- * brings up exactly the infra a suite names — always as throwaway
- * testcontainers, on every run — publishes the merged connection env to test
- * workers as a single `infraEnv` record (hydrated into `process.env` by
- * `@acme/test-utils/hydrate-env`), and tears the containers down after.
- *
- * A suite wires it from a ~5-line per-suite file that imports its descriptors as
- * live objects:
- *
- *   // src/tests/backend/global-setup.ts
- *   import { postgresContainer } from '@acme/db/testing';
- *   import { redisContainer } from '@acme/redis/testing';
- *   import { runInfraSetup } from '@acme/test-utils/setup';
- *   export default runInfraSetup([postgresContainer, redisContainer]);
- *
- * and points `backendProject({ globalSetup: './src/tests/backend/global-setup.ts' })`
- * at it. See ../docs/adr/0001-test-infra-owned-by-infra-package.md.
- */
+// See ../docs/adr/0001-test-infra-owned-by-infra-package.md
 
 /* eslint-disable no-restricted-syntax */
 
@@ -29,9 +9,6 @@ import type { TestProject } from 'vitest/node';
 import type { InfraDescriptor } from './infra';
 import { pushDatabaseSchemas, startInfra } from './containers';
 
-// The whole connection contribution rides through `project.provide` as one
-// record, so hydrate-env (and any test) reads a single injected value rather
-// than a hand-maintained per-key list.
 declare module 'vitest' {
   export interface ProvidedContext {
     infraEnv: Record<string, string>;
@@ -47,8 +24,6 @@ export function runInfraSetup(descriptors: InfraDescriptor[]) {
     project.provide('infraEnv', infra.env);
     console.log('   📤 Provided to test workers:', infra.env);
 
-    // Every Postgres we start is fresh and empty, so app tables are always
-    // provisioned here.
     if (descriptors.some((d) => d.name === 'postgres')) {
       const targetSchema = project.config.env.NEXT_PUBLIC_WEBAPP;
       if (!targetSchema) {

@@ -13,20 +13,6 @@ import {
   resolveTitleModel,
 } from '../../../resolve';
 
-/**
- * Domain (pure) tests for the @acme/models provider resolver + selection schemas.
- * No network, no mocks — the ai-sdk factories only build config objects at
- * import. Under vitest `APP_ENV=development` (`staticTestEnv`), so this slice's
- * `env` resolves its base profile: Ollama for both roles, `MODELS_CHAT.model` =
- * 'qwen2.5:1.5b', `MODELS_EMBED.model` = 'nomic-embed-text',
- * `MODELS_EMBED.dimensions` = 768, no title model. The resolvers take the
- * narrowed variant, so a variant built here drives them directly. Bedrock and
- * OpenRouter need credentials at construction (secrets, absent in the test
- * matrix), so their opaque model instances are not built here; each is exercised
- * through the surface observable without its credentials — the
- * `embedProviderOptions` matrix and the schema-level parse rejections.
- */
-
 describe('models env — per-role discriminated unions', () => {
   it('selects the ollama chat + embed variants in the development profile', () => {
     expect(env.MODELS_CHAT).toEqual({
@@ -52,8 +38,6 @@ describe('models env — per-role discriminated unions', () => {
   });
 
   it('validates only the selected provider fields — ollama needs no region', () => {
-    // A bedrock-only field is neither required nor accepted on the ollama variant:
-    // present-but-unknown keys are stripped, and the absence of `region` is fine.
     const parsed = chatConfigSchema.parse({
       provider: 'ollama',
       baseUrl: 'http://localhost:11434/v1',
@@ -64,11 +48,6 @@ describe('models env — per-role discriminated unions', () => {
   });
 });
 
-// A representative env mirroring the models `MODELS_CHAT` key: development selects
-// ollama, a production overlay flips to bedrock. Proves the profile overlay can
-// flip provider and merge cleanly — deep-merge carries the ollama-only `baseUrl`
-// into the merged object, and the discriminated union strips it (zod object-strip)
-// when the bedrock variant validates.
 function flipEnv(appEnv: AppEnv) {
   return createEnv({
     isServer: true,
@@ -143,8 +122,6 @@ describe('resolveChatModel / resolveTitleModel', () => {
   });
 
   it('falls the title model back to the chat model when no title model is set', () => {
-    // No title model in the base profile, so the title model reuses the chat
-    // model id — the fallback each provider factory promises.
     expect(resolveTitleModel(env.MODELS_CHAT).modelId).toBe('qwen2.5:1.5b');
   });
 });

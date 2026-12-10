@@ -30,16 +30,10 @@ const getRoleIcon = (role: UserManagementRole) =>
 
 interface UserManagementProps {
   users: UserManagementUser[];
-  /** Assign a role. See `UserDetailedManagement`'s prop of the same name. */
   setRole: (input: {
     userId: string;
     role: UserManagementRole;
   }) => void | Promise<void>;
-  /**
-   * App-supplied billing panels for the selected user, injected so `@acme/ui`
-   * (shared) stays free of the `@acme/billing` feature dependency. Rendered
-   * inside `UserDetailedManagement`; slim apps can omit it.
-   */
   renderBillingPanels?: (user: UserManagementUser) => ReactNode;
 }
 
@@ -50,8 +44,6 @@ export function UserManagement({
 }: UserManagementProps) {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
-  // Derived, not a second piece of state: the dialog is open exactly when a
-  // user is selected, so one `useState` cannot disagree with the other.
   const selectedUser = users.find((user) => user.id === selectedUserId);
 
   return (
@@ -123,7 +115,6 @@ export function UserManagement({
         </CardContent>
       </Card>
 
-      {/* User Management Modal */}
       <Dialog
         open={selectedUser !== undefined}
         onOpenChange={() => setSelectedUserId(null)}

@@ -16,9 +16,7 @@ const transpilePackages = Object.keys(pkg.dependencies ?? {}).filter((dep) =>
 /** @type {import('next').NextConfig} */
 const config = {
   transpilePackages,
-  // Inline the deploy-target selector into both the server and
-  // client bundles so `resolveAppEnv(process.env.APP_ENV)` in env.ts resolves
-  // identically in each (@acme/env ADR 0001 §2). Unset → '' → the `development` base.
+  // @acme/env ADR 0001
   env: { APP_ENV: process.env.APP_ENV ?? '' },
   // officeparser (via @acme/rag) ships an ESM wrapper that destructures its named
   // exports off the CJS default import. When bundled (Turbopack/webpack), the
@@ -31,20 +29,14 @@ const config = {
   typescript: { ignoreBuildErrors: true },
   output: 'standalone',
   webpack: (config, { isServer }) => {
-    // Node.js 24 detaches the WebAssembly memory buffer used by webpack's
-    // bundled WASM hash (md4/xxhash64), crashing the build with
-    // "Cannot read properties of undefined (reading 'length')" inside
-    // WasmHash._updateWithBuffer. Force a native Node crypto hash to bypass it.
     config.output.hashFunction = 'sha256';
 
     if (isServer) {
-      // Suppress critical dependency warnings from OpenTelemetry
       config.module = {
         ...config.module,
         exprContextCritical: false,
       };
 
-      // Ignore missing optional OpenTelemetry dependencies
       config.resolve.alias = {
         ...config.resolve.alias,
         '@opentelemetry/winston-transport': false,

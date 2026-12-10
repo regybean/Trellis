@@ -6,19 +6,7 @@ import { createAppQueryClient } from '@acme/hooks';
 
 import { routeTree } from './routeTree.gen';
 
-/**
- * Router factory. This is where the app's ONE QueryClient is created (ADR 0036)
- * — every feature's queries run in it, namespaced by tRPC's `keyPrefix`. It is
- * also the client handed to the TanStack Start SSR query integration, so
- * server-rendered query state hydrates on the client.
- *
- * That combination is new. The feature `TRPCProvider`s mounted in `__root`
- * used to nest a QueryClient each, which **shadowed** this one: feature queries
- * could never participate in the SSR integration, whatever it was wired to. They
- * render no client of their own now, so nothing shadows it. Nothing prefetches a
- * feature query in a route loader today, so this changes no behaviour yet — it
- * removes the reason it couldn't.
- */
+// See docs/adr/0036-one-app-owned-query-client.md
 export function getRouter() {
   const queryClient = createAppQueryClient();
 

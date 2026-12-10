@@ -1,4 +1,3 @@
-// UI subcomponents for pricing page
 import { Check, X } from 'lucide-react';
 
 import type { PricingFeature } from '../data/pricing-data';

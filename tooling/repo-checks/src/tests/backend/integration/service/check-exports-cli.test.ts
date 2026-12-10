@@ -1,12 +1,3 @@
-/**
- * `check-exports` as a command: the exit code, one golden output shape, and the
- * root argument it lacked.
- *
- * That argument is the whole reason this file can exist. The checker used to
- * derive the directory it policed from its own file's depth, so it could only
- * ever check the repo it lived in — which is why it shipped with no tests at
- * all while the other two checkers had twenty-two between them.
- */
 import { afterAll, describe, expect, it } from 'vitest';
 
 import {

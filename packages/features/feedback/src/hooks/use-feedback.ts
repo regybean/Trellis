@@ -9,21 +9,11 @@ import { usePersistedQueryOptions, useTRPC } from '../trpc/react';
 
 type Rating = SubmitFeedbackRequest['rating'];
 
-/**
- * Data access for a single message's feedback. Components stay UI-focused and
- * delegate here (see CLAUDE.md). Reading `forMessage` and writing `submit` /
- * `remove` all key off the Mastra `messageId`; the caller's userId is implied
- * by the auth context server-side.
- */
 export function useFeedback(messageId: string, threadId: string) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const handleError = useGenericErrorHandler();
 
-  // `persisted` opts this query into feedback's persister so the Rating renders
-  // instantly / offline on reload. It's the only feedback query that takes it;
-  // the submit/remove mutations are never persisted. Harmless when no persister
-  // is attached (no scopeKey → network-only).
   const persisted = usePersistedQueryOptions();
   const feedbackQuery = useQuery(
     trpc.feedback.forMessage.queryOptions({ messageId }, persisted),
@@ -51,7 +41,6 @@ export function useFeedback(messageId: string, threadId: string) {
   const rating = feedbackQuery.data?.rating ?? null;
 
   const rate = (next: Rating) => {
-    // Clicking the active rating clears it (toggle off).
     if (rating === next) {
       removeMutation.mutate({ messageId });
       return;

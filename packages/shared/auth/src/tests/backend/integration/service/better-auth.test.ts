@@ -1,15 +1,3 @@
-/**
- * Better Auth against a real Postgres.
- *
- * This is the demo for the self-hosted instance: a user can be created and
- * signed in with an email and password, a session resolves from the cookie, and
- * the hand-authored tables in the `auth` schema are what all of it reads and
- * writes. See
- * [ADR 0001](../../../../../docs/adr/0001-self-hosted-better-auth.md) (the
- * self-hosted provider) and
- * [ADR 0002](../../../../../docs/adr/0002-auth-tables-in-a-dedicated-schema.md)
- * (the `auth` schema).
- */
 import { oneTimeToken } from 'better-auth/plugins/one-time-token';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -74,9 +62,6 @@ describe('better auth instance', () => {
 
     expect(await auth.api.getSession({ headers })).not.toBeNull();
 
-    // The proof that sessions are database rows and not a stateless cookie: the
-    // cookie is byte-for-byte unchanged, and the same request now resolves to
-    // nothing.
     await db.delete(authSession).where(eq(authSession.userId, created.id));
 
     expect(await auth.api.getSession({ headers })).toBeNull();
@@ -96,8 +81,6 @@ describe('better auth instance', () => {
   it('persists a role set through the admin plugin and reads it back on the session', async () => {
     const adminEmail = testEmail('admin');
     const adminUser = await signUp(adminEmail);
-    // Seeding the first admin is a database write by definition — `setRole`
-    // requires an existing admin to call it.
     await db
       .update(authUser)
       .set({ role: 'admin' })
@@ -105,10 +88,6 @@ describe('better auth instance', () => {
 
     const adminHeaders = await signInAndGetHeaders(adminEmail);
     const adminSession = await auth.api.getSession({ headers: adminHeaders });
-    // `toMatchObject` rather than `.user.role`: Better Auth types `getSession`
-    // as returning the core columns only, so the plugin's field is present at
-    // runtime but absent from that return type. This asserts the payload really
-    // carries it — which is what `Session`'s `UserWithRole` intersection claims.
     expect(adminSession?.user).toMatchObject({ role: 'admin' });
 
     const member = await signUp(testEmail('promoted'));
@@ -125,12 +104,6 @@ describe('better auth instance', () => {
   });
 });
 
-/**
- * The two decisions `initAuth` hands to its caller. Both variants are built
- * through the same factory against the same real Postgres as the default
- * instance above — nothing here mocks Better Auth or reaches into the options
- * object to assert on its shape.
- */
 describe('a caller-configured instance', () => {
   it('refuses a password sign-up when the credential provider is off', async () => {
     const passwordless = initAuth({
@@ -160,7 +133,6 @@ describe('a caller-configured instance', () => {
         password: TEST_SECRET,
       },
     });
-    // Seeding the first admin is a database write by definition, as above.
     await db
       .update(authUser)
       .set({ role: 'admin' })
@@ -200,10 +172,6 @@ describe('a caller-configured instance', () => {
       returnHeaders: true,
     });
 
-    // `generateOneTimeToken` is the plugin's, not a built-in: this line only
-    // compiles because the tuple the caller passed stayed visible in the
-    // instance's type instead of widening away to `BetterAuthPlugin[]`. So the
-    // case covers the runtime reach and the typing of it at once.
     const { token } = await withExtra.api.generateOneTimeToken({
       headers: toCookieHeader(headers),
     });

@@ -1,11 +1,3 @@
-/**
- * `pnpm test:policy` — the per-package test policy gate.
- *
- * Usage:
- *   tsx src/bin/check-test-policy.ts           # enforce policy (exit 1 on violation)
- *   tsx src/bin/check-test-policy.ts --todos    # list tracked test gaps, exit 0
- *   tsx src/bin/check-test-policy.ts <root>     # check that workspace root instead
- */
 import { reportAndExit, resolveRoot } from '@acme/workspace-graph';
 
 import { composeProfilesAt } from '../infra';
@@ -19,8 +11,6 @@ const { violations, gaps } = checkTestPolicy(
   composeProfilesAt(root),
 );
 
-// A listing, not a gate: `--todos` reports the tracked gaps and exits zero,
-// whatever else the run found.
 if (args.includes('--todos')) {
   if (gaps.length === 0) {
     process.stdout.write(

@@ -5,8 +5,6 @@ import { logger } from '@acme/logger';
 
 import { env } from '~/env';
 
-// Stripe webhook — mirrors the Next.js route, reusing the neutral billing
-// server helpers. Verifies the signature, then processes the event.
 const handler = async (req: Request) => {
   const body = await req.text();
   const signature = req.headers.get('Stripe-Signature');

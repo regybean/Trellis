@@ -8,28 +8,15 @@ import { Button } from '../ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';
 
-/**
- * The pieces `SignInForm` and `SignUpForm` share. Internal to the auth widgets
- * — not re-exported from the barrel, so the package's public surface stays the
- * three components plus their credential types.
- */
-
 interface CredentialFieldProps extends Omit<
   React.ComponentProps<typeof Input>,
   'id' | 'aria-invalid'
 > {
   label: string;
-  /** The field's validation message; absent means valid. */
   error?: string;
   description?: ReactNode;
 }
 
-/**
- * A labelled input carrying its own validation message. Owns the invalid
- * triplet — `data-invalid` for `Field`'s styling, `aria-invalid` on the input,
- * and `aria-describedby` linking the message so a screen reader reads it with
- * the field rather than only announcing it via `FieldError`'s `role="alert"`.
- */
 export function CredentialField({
   label,
   error,
@@ -68,9 +55,7 @@ export function CredentialField({
 
 interface AuthSubmitButtonProps {
   pending: boolean;
-  /** Rendered at rest; the label a test finds the control by. */
   label: string;
-  /** Rendered in flight, alongside the spinner. */
   pendingLabel: string;
 }
 

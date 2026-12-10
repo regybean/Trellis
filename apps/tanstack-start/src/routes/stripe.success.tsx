@@ -4,10 +4,6 @@ import { Database, RefreshCw } from 'lucide-react';
 import { StripeSuccessRedirect } from '../components/stripe/stripe-success';
 import { syncStripeOnSuccess } from '../lib/stripe';
 
-// The loader runs the app-owned sync server function (auth + Stripe→KV sync,
-// redirecting if signed-out or no customer), then the page shows a brief
-// processing state while `StripeSuccessRedirect` invalidates billing queries
-// and routes home.
 export const Route = createFileRoute('/stripe/success')({
   loader: () => syncStripeOnSuccess(),
   component: StripeSuccessRoute,

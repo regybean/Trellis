@@ -17,11 +17,6 @@ import {
   Sidebar as SidebarRoot,
 } from '@acme/ui';
 
-// App-owned brutalist sidebar — a thin local shell built straight from the
-// `@acme/ui` sidebar primitives (shell/chrome is always app-owned, ADR 0011).
-// The slim app has no auth/billing, so there's no user chrome — two
-// destinations only. The riso-press identity lives entirely in the classNames
-// here plus the token override in styles.css; the primitives are untouched.
 const navItems = [
   { title: 'Chat Assistant', url: '/chat-assistant', icon: MessageCircle },
   { title: 'Documents', url: '/documents', icon: FileText },

@@ -24,26 +24,7 @@ import {
   persistMeta,
 } from './query-persister';
 
-// The client half of a feature's tRPC wiring, authored once. It is the mirror
-// of the server instance a feature builds in `api/trpc.ts`: a single factory
-// that owns everything identical across features — the `NODE_ENV==='test'`
-// `httpLink` switch the MSW seam relies on, the provider scaffold, and the
-// per-query persister wiring
-// ([ADR 0001](../docs/adr/0001-per-query-indexeddb-persister.md)) — and
-// parameterises only what genuinely varies: the router type, the `keyPrefix`,
-// the terminal transport link, whether the feature has a subscription, and its
-// optional persistence config.
-//
-// It does NOT own a `QueryClient`. The app mounts exactly one, so a feature
-// provider renders `TRPCProvider` against the client already in context. What
-// the per-feature clients used to carry — persister, `gcTime`, `staleTime` — is
-// now declared per query via `usePersistedQueryOptions`.
-//
-// It lives here, not in `@acme/trpc`: this factory ships React and a
-// `'use client'` connector, which the platform layer's purity invariant forbids
-// a platform package from carrying. `@acme/hooks` already ships the persister
-// this wires in, so it is the honest home.
-
+// See ../docs/adr/0001-per-query-indexeddb-persister.md
 /**
  * Terminal (non-subscription) data link. `http` is a plain, unbatched link
  * (subscription-only features that never issue queries); `batch-stream` batches
@@ -136,10 +117,6 @@ export function createFeatureClient<TRouter extends AnyRouter>({
 }: FeatureClientOptions) {
   const isTest = nodeEnv === 'test';
 
-  // The persister exists only in the browser, only when the app supplies a
-  // `scopeKey`, and only when this feature opted in — and even then degrades to
-  // network-only if IndexedDB is missing (privacy mode). Persistence is a pure
-  // read-time optimisation, never a hard dependency.
   const buildPersister = (scopeKey: string | undefined) =>
     persister !== undefined &&
     scopeKey !== undefined &&
@@ -157,9 +134,6 @@ export function createFeatureClient<TRouter extends AnyRouter>({
     { keyPrefix: true }
   >();
 
-  // The live persister for this mount, or `undefined` when the app opted out
-  // (no `scopeKey`) or storage is unavailable. Held in context rather than a
-  // module singleton because the scope it is keyed on arrives as a prop.
   const FeaturePersisterContext = createContext<
     FeatureQueryPersister | undefined
   >(undefined);
@@ -223,13 +197,10 @@ export function createFeatureClient<TRouter extends AnyRouter>({
         }
         case 'blob-batch-stream': {
           return splitLink({
-            // File uploads are non-JSON-serialisable: bypass SuperJSON and send
-            // the raw body over `httpLink`; everything else batch-streams.
             condition: (op) => isNonJsonSerializable(op.input),
             true: httpLink({
               transformer: {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-                serialize: (data) => data,
+                serialize: (data: unknown) => data,
                 deserialize: SuperJSON.deserialize,
               },
               url,
@@ -245,9 +216,6 @@ export function createFeatureClient<TRouter extends AnyRouter>({
     };
 
     if (isTest) {
-      // Tests use a plain `httpLink` so msw-trpc can intercept query/mutation
-      // requests; subscription features split the SSE half onto
-      // `httpSubscriptionLink` so it stays silent instead of throwing.
       return subscriptions
         ? [
             splitLink({
@@ -279,14 +247,7 @@ export function createFeatureClient<TRouter extends AnyRouter>({
   function FeatureTRPCProvider(
     props: Readonly<{ children: ReactNode; scopeKey?: string }>,
   ) {
-    // The app's one `QueryClient`. Throws if no `QueryClientProvider` is
-    // mounted above — a feature is not mountable on its own, and that failure
-    // is deliberately loud where the old "binds to the wrong client" one was
-    // silent.
     const queryClient = useQueryClient();
-    // Both built once per mount: the persister is keyed on the `scopeKey` the
-    // app resolved on the server before first render, and the tRPC client holds
-    // its links.
     const [queryPersister] = useState(() => buildPersister(props.scopeKey));
     const [trpcClient] = useState(() =>
       createTRPCClient<TRouter>({ links: buildLinks() }),
@@ -321,8 +282,7 @@ function sourceHeaders() {
 }
 
 function getBaseUrl() {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  if (globalThis.window != undefined) return globalThis.location.origin;
+  if ('window' in globalThis) return globalThis.location.origin;
   // eslint-disable-next-line no-restricted-properties
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   // eslint-disable-next-line no-restricted-properties

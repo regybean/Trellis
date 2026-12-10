@@ -1,12 +1,3 @@
-/**
- * Stripe webhook handler tests.
- *
- * The webhook routing logic (allowedEvents filter + customer-id extraction) was
- * previously tangled inside a 594-line stripe.ts and only exercised end-to-end
- * through the app routes. It's now isolable: `resolveWebhookEvent` is pure and
- * `processEvent` takes an injectable sync fn, so both are unit-testable with no
- * live Stripe/Redis.
- */
 import type Stripe from 'stripe';
 import { describe, expect, it } from 'vitest';
 
@@ -15,8 +6,6 @@ import {
   resolveWebhookEvent,
 } from '../../../api/services/stripe-webhook';
 
-// Minimal Stripe.Event shape for routing tests — only the fields the handler
-// reads. Cast is confined to the test builder, not production code.
 function makeEvent(type: string, dataObject: unknown): Stripe.Event {
   return { type, data: { object: dataObject } } as unknown as Stripe.Event;
 }

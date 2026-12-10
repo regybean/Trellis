@@ -25,11 +25,7 @@ import appCss from '../styles.css?url';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {
-    // Server-resolved so the chat/feedback/ingest persisters have their scope on the
-    // first render (see PersistedFeatureProviders). Signed out ⇒ userId null ⇒
-    // network-only. localstripeMode is server-derived from the Stripe connection
-    // (@acme/env ADR 0001) and threaded to the client through the BillingConfigProvider seam
-    // below.
+    // @acme/env ADR 0001
     beforeLoad: async () => {
       const [{ userId, role, user }, localstripeMode] = await Promise.all([
         getAuthState(),
@@ -57,24 +53,7 @@ function RootComponent() {
   );
 }
 
-/**
- * Provider nesting mirrors the Next.js app's root layout (theme → auth status →
- * Billing/Chat/Ingest tRPC → tooltip), with the theme locked dark to match the
- * developer-console shell. The feature providers are reused as-is.
- *
- * There is **no auth provider**, which is the visible shape of @acme/auth ADR 0001: Better
- * Auth's client is a plain module (`lib/auth-client.ts`) that any component
- * imports directly, so nothing has to wrap the tree. The signed-in
- * principal reaches the shell as a prop off this route's server-resolved
- * context instead of through a context provider — which also means it is present
- * on the first paint rather than after a client-side session fetch.
- *
- * `BetterAuthStatusProvider` is not that: it is the app's half of the *feature*
- * auth seam (`@acme/hooks`), publishing the neutral `AuthStatus` that billing
- * gates its viewer-scoped queries on. It sits outside the billing providers that
- * consume it, and is seeded from the same server-resolved `userId` the shell
- * gets.
- */
+// @acme/auth ADR 0001
 function RootDocument({ children }: { children: ReactNode }) {
   const { userId, role, user, localstripeMode } = Route.useRouteContext();
 

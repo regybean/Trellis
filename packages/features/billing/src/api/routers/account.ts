@@ -31,18 +31,10 @@ import {
   requireTier,
 } from '../trpc';
 
-// Input validation
 const CheckoutRequest = z.object({
   productId: z.string(),
 });
 
-/**
- * The app's own public origin, threaded into the context at the app edge
- * (`ctx.origin`) and combined with the config-owned checkout paths to build the
- * absolute Stripe redirect URLs. Absent only in a build that mounts billing
- * without threading it — surface that as a billing error rather than passing
- * `undefined` into `new URL`.
- */
 function requireOrigin(origin: string | undefined): string {
   if (!origin) {
     throw billingError(
@@ -58,7 +50,6 @@ export const accountRouter = createTRPCRouter({
   createCheckoutSession: protectedProcedure
     .input(CheckoutRequest)
     .mutation(async ({ input, ctx }) => {
-      // Get user information from context
       const { id: userId, email } = ctx.session.user;
 
       if (!email) {
@@ -69,18 +60,15 @@ export const accountRouter = createTRPCRouter({
         );
       }
 
-      // Get product and pricing information
       const { defaultPriceId, productId } = await getProductWithPrice(
         input.productId,
       );
 
-      // Find existing customer or create new one using userId
       const { customer, isExisting } = await findOrCreateCustomer(
         email,
         userId,
       );
 
-      // ALWAYS create a checkout with a stripeCustomerId
       const session = await createCheckoutSession(
         customer,
         defaultPriceId,
@@ -88,7 +76,6 @@ export const accountRouter = createTRPCRouter({
         requireOrigin(ctx.origin),
       );
 
-      // Note: Do not log email addresses - PII concern
       return {
         checkoutTimestamp: session.created,
         customerId: customer.id,
@@ -100,7 +87,6 @@ export const accountRouter = createTRPCRouter({
     }),
 
   createDashboardSession: protectedProcedure.mutation(async ({ ctx }) => {
-    // Get user information from context
     const { id: userId, email } = ctx.session.user;
 
     if (!email) {
@@ -111,7 +97,6 @@ export const accountRouter = createTRPCRouter({
       );
     }
 
-    // Get the stripeCustomerId from Redis
     const stripeCustomerId = await getStripeCustomerId(userId);
     if (!stripeCustomerId) {
       throw billingError(
@@ -121,7 +106,6 @@ export const accountRouter = createTRPCRouter({
       );
     }
 
-    // Create billing portal session - Stripe handles all the logic
     const result = await createDashboardSession(
       stripeCustomerId,
       requireOrigin(ctx.origin),
@@ -177,9 +161,6 @@ export const accountRouter = createTRPCRouter({
       const { userId } = input;
 
       try {
-        // Resolve the target user's subscription + tier through the injected
-        // entitlements provider (which closes over billing's authored plan ids)
-        // rather than reading them here.
         const { subscription, tier } = await ctx.entitlements.resolve(userId);
         const { limit, resetAt } = await credits.reset(
           userId,
@@ -202,9 +183,6 @@ export const accountRouter = createTRPCRouter({
       }
     }),
 
-  /**
-   * Max out (exhaust) a user's rate limit - sets remaining tokens to 0
-   */
   maxOutUserRateLimit: adminProcedure
     .input(MaxOutRateLimitRequest)
     .mutation(async ({ input, ctx }) => {
@@ -234,9 +212,6 @@ export const accountRouter = createTRPCRouter({
       }
     }),
 
-  /**
-   * Override the expiry date of a user's rate limit
-   */
   overrideUserRateLimitExpiry: adminProcedure
     .input(OverrideExpiryRequest)
     .mutation(async ({ input, ctx }) => {
@@ -257,9 +232,6 @@ export const accountRouter = createTRPCRouter({
       };
     }),
 
-  /**
-   * Get the current rate limit status for a user
-   */
   getUserRateLimitStatus: adminProcedure
     .input(GetUserRateLimitStatusRequest)
     .query(async ({ input, ctx }) => {
@@ -282,9 +254,6 @@ export const accountRouter = createTRPCRouter({
       };
     }),
 
-  /**
-   * Get user subscription details
-   */
   getUserSubscription: adminProcedure
     .input(GetUserSubscriptionRequest)
     .output(GetUserSubscriptionResponse)
@@ -299,9 +268,6 @@ export const accountRouter = createTRPCRouter({
       };
     }),
 
-  /**
-   * Set a user's billing tier directly (localstripe dev only — no Checkout).
-   */
   setUserTier: adminProcedure
     .input(SetUserTierRequest)
     .mutation(async ({ input }) => {
@@ -322,7 +288,6 @@ export const accountRouter = createTRPCRouter({
       };
     }),
 
-  // Example Standard-or-higher feature (Standard and Pro both pass)
   standardFeature: requireTier('Standard').query(({ ctx }) => {
     return {
       message: 'This feature is available to standard subscribers!',
@@ -330,7 +295,6 @@ export const accountRouter = createTRPCRouter({
     };
   }),
 
-  // Example Pro-only feature
   proFeature: requireTier('Pro').query(({ ctx }) => {
     return {
       message: 'This feature is available to pro subscribers!',

@@ -1,45 +1,5 @@
 #!/usr/bin/env node
 // @ts-check
-/**
- * Bank sync — rebuild the pristine vendor branch from a filtered bank subset.
- *
- * Reads `bank.manifest.json`, fetches the bank at `ref`, resolves the
- * manifest's **selection** — package and bundle names — to the paths those
- * cover at that ref, and rewrites the local `vendor/bank` branch so its tree is
- * bank@ref filtered down to them and nothing else. The new commit's parent is
- * the previous vendor commit, so the previous sync is a genuine merge base and
- * `git merge` is an ordinary three-way merge.
- *
- * Nobody authors paths on either side: the closure is resolved from the bank's
- * own `pnpm-workspace.yaml`, `package.json` files and `bank.paths.json` at the
- * pinned ref (src/lib/bank-closure.mjs). So a package that gains a dependency
- * upstream is taken on the next sync without a manifest edit.
- *
- * It stops there. It never merges, never checks anything out, and never touches
- * the working tree or the index — the rewrite runs entirely through plumbing
- * against a throwaway index file, so it is safe to run on a dirty branch. The
- * merge command is printed for the human to run.
- *
- * `--check` writes nothing at all. It reports how far the pinned `ref` is behind
- * the bank's default branch, which subscribed paths moved in between, which
- * paths would enter or leave the closure on a bump, and which vendored paths
- * this repo has modified since its last merge. The bank cannot
- * see its consumers, so drift detection is consumer-side by construction — see
- * docs/bank.md for the guide, and the exit codes below for gating CI on it.
- *
- * This is the pull half. Back-flow is `bank-contribute.mjs`, which is
- * separate on purpose: pulling from a public bank is always safe, contributing
- * to it is the constrained direction.
- *
- * Usage:
- *   node tooling/bank/src/bank-sync.mjs             # or: pnpm bank:sync
- *   node tooling/bank/src/bank-sync.mjs --check     # or: pnpm bank:sync --check
- *
- * Exit codes (`--check`):
- *   0  up to date — nothing unpulled
- *   1  error — bad manifest, unreachable bank, unresolvable ref
- *   2  behind — the bank has commits this repo has not taken
- */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,23 +22,11 @@ import {
   vendorCommitMessage,
 } from './lib/bank.mjs';
 
-/** `--check` outcomes. Documented in docs/bank.md, so any CI can gate on them. */
 const EXIT_UP_TO_DATE = 0;
 const EXIT_ERROR = 1;
 const EXIT_BEHIND = 2;
 
 /**
- * Build a tree holding exactly the `include` paths of `sha`.
- *
- * `ls-tree` gives one line per file (`<mode> <type> <sha>\t<path>`); the kept
- * lines are replayed into a throwaway index, which is written back out as a
- * tree. Modes carry through untouched, so executable bits, symlinks and
- * submodule gitlinks all survive the filter.
- *
- * Every prefix in `include` is already known to match something here:
- * `resolveInclude` derives the package paths at this ref and holds the bundle
- * paths to existing at it, so an empty result means an empty `include`.
- *
  * @param {string} root
  * @param {string} sha
  * @param {string[]} include
@@ -92,7 +40,6 @@ function buildFilteredTree(root, sha, include) {
     .split('\0')
     .filter(Boolean)
     .map((line) => {
-      // `<mode> <type> <object>\t<path>` — ls-tree's format, verbatim.
       const record = line.split('\t');
       const meta = at(record, 0, 'ls-tree entry').split(' ');
       return {
@@ -125,9 +72,7 @@ function buildFilteredTree(root, sha, include) {
 }
 
 /**
- * NUL-separated `git diff` output, restricted to the subscribed paths.
- *
- * @param {string[]} args `git diff` arguments naming the two sides.
+ * @param {string[]} args
  * @param {string[]} include
  * @returns {string[]}
  */
@@ -140,10 +85,6 @@ function diffFields(args, include) {
 }
 
 /**
- * Roll changed files up to the `include` entries that own them. The question is
- * which subscribed paths moved, and a package-level answer stays readable where
- * nine months of file names does not.
- *
  * @param {string[]} files
  * @param {string[]} include
  * @returns {{ prefix: string, files: number }[]}
@@ -158,12 +99,6 @@ function byIncludePath(files, include) {
 }
 
 /**
- * What this repo has changed in vendored paths since its last merge.
- *
- * The baseline is the merge base of `HEAD` and the vendor branch — the last
- * vendor commit actually merged in. Diffing against the vendor branch tip
- * instead would report every unmerged upstream change as a local modification.
- *
  * @param {string} vendor
  * @param {string[]} include
  * @returns {{ merged: false } | { merged: true, entries: { status: string, path: string }[] }}
@@ -172,7 +107,6 @@ function localModifications(vendor, include) {
   const base = gitOrNull(['merge-base', 'HEAD', vendor]);
   if (!base) return { merged: false };
 
-  // `--name-status -z` emits status and path as separate NUL-terminated fields.
   const fields = diffFields(['--name-status', base, 'HEAD'], include);
   /** @type {{ status: string, path: string }[]} */
   const entries = [];
@@ -185,9 +119,6 @@ function localModifications(vendor, include) {
 }
 
 /**
- * Report drift and exit. Writes nothing: it fetches into the object store and
- * reads refs, and never touches `vendor/bank`, the index or the working tree.
- *
  * @param {string} root
  * @param {import("./lib/bank.mjs").Manifest} manifest
  * @returns {never}
@@ -197,9 +128,6 @@ function runCheck(root, manifest) {
   const headRef = defaultBranch(manifest.upstream);
   const head = fetchBank(manifest.upstream, headRef);
 
-  // Non-strict at both ends: a selection that no longer resolves upstream is
-  // exactly the news `--check` exists to deliver, so it is reported rather than
-  // raised. A sync would refuse it.
   const atPinned = resolveInclude(pinned, manifest, { strict: false });
   const include = atPinned.include;
 
@@ -207,8 +135,6 @@ function runCheck(root, manifest) {
   const moved = behind
     ? byIncludePath(diffFields(['--name-only', pinned, head], include), include)
     : [];
-  // The closure only moves when `ref` moves, so this is never news of its own —
-  // it belongs to the "behind" outcome and shares its exit code.
   const atHead = behind
     ? resolveInclude(head, manifest, { strict: false })
     : undefined;
@@ -261,8 +187,6 @@ function runCheck(root, manifest) {
       '',
     );
 
-  // The same news as `missing`, for the other half of a selection. A sync
-  // refuses on either, so `--check` has to be able to say which one it would be.
   if (atHead?.unmatched.length)
     lines.push(
       `Bundle paths that match nothing at the bank tip, so a bump would fail: ${describeUnmatched(atHead.unmatched)}.`,
@@ -312,9 +236,6 @@ function runCheck(root, manifest) {
 }
 
 /**
- * Rewrite `vendor/bank` to the filtered bank subset, then print the merge
- * command for the human to run.
- *
  * @param {string} root
  * @param {import("./lib/bank.mjs").Manifest} manifest
  */
@@ -371,8 +292,6 @@ function main() {
 try {
   main();
 } catch (error) {
-  // Nothing is written before the final `update-ref`, so aborting here always
-  // leaves the vendor branch exactly as it was.
   if (!(error instanceof BankError)) throw error;
   console.error(`bank:sync: ${error.message}`);
   process.exit(EXIT_ERROR);

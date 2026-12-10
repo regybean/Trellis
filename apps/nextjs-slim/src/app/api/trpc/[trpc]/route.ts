@@ -1,9 +1,5 @@
 import { logger } from '@acme/logger';
 
-/**
- * Configure basic CORS headers
- * You should extend this to match your needs
- */
 const setCorsHeaders = (res: Response) => {
   res.headers.set('Access-Control-Allow-Origin', '*');
   res.headers.set('Access-Control-Request-Method', '*');

@@ -1,9 +1,3 @@
-/**
- * `pnpm check:imports` — the undeclared-import gate (../imports.ts).
- *
- * Usage:
- *   tsx src/bin/check-imports.ts [repo-root]
- */
 import { reportAndExit, resolveRoot } from '@acme/workspace-graph';
 
 import { checkImports, IMPORTS_HELP } from '../imports';

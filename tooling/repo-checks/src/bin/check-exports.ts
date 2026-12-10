@@ -1,9 +1,3 @@
-/**
- * `pnpm check:exports` — the package `exports` convention gate.
- *
- * Usage:
- *   tsx src/bin/check-exports.ts [repo-root]
- */
 import { reportAndExit, resolveRoot } from '@acme/workspace-graph';
 
 import { checkExports, EXPORTS_HELP, isGoverned } from '../exports';

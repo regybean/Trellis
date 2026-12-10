@@ -4,10 +4,6 @@ import { useTRPC as useBillingTRPC } from '@acme/billing';
 import { ConversationView } from '@acme/chat';
 import { FeedbackButtons } from '@acme/feedback';
 
-// App adapter for the Conversation History surface: wires billing credit
-// invalidation and the per-message feedback render-slot (kept in the app so the
-// chat feature depends on neither). Shared by the bare `/chat-assistant` route
-// and the deep-linkable `/chat-assistant/$sessionId` route.
 export function ChatView({ initialSessionId }: { initialSessionId?: string }) {
   const queryClient = useQueryClient();
   const billingTrpc = useBillingTRPC();

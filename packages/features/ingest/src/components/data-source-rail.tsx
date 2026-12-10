@@ -10,32 +10,6 @@ import { Button, cn, firstErrorMessage, Input } from '@acme/ui';
 import type { DataSourceSummary } from '../hooks/use-documents-page';
 import { dataSourceNameSchema } from '../lib/data-source-validation';
 
-/**
- * The master half of the documents page: the user's Data Sources, one row each,
- * plus an `All documents` roll-up row.
- *
- * A Data Source is a place you stand, not a column you filter — which is why
- * this is a rail and not a facet on a flat table. The Source IS the privacy
- * boundary, and a filter chip reads as an attribute of the documents rather
- * than the partition they live in.
- *
- * Three things the rail carries that nothing else can:
- *
- * - `N/10` in the header. The cap is advisory here (presign is authoritative),
- *   but it is the only place the user learns the ceiling exists before hitting
- *   it, so `+ New data source` disables at the cap rather than failing on submit.
- * - A spinner in place of a row's document count while a batch is landing in
- *   it. The progress panel is scoped to the Source you are standing in, so this
- *   is the ONLY trace of an in-flight batch from anywhere else on the page —
- *   without it, navigating away from the destination would lose the batch.
- * - A hover-revealed trash whose friction depends on the row. The confirm is
- *   the caller's to raise (`onDelete` hands back the row), because only the
- *   page knows whether the Source still has Documents.
- *
- * Inline create is a rail row, not a dialog: `＋ New data source` swaps into a
- * text input that commits on Enter or blur. A dialog for one text field would
- * be a modal the user has to dismiss to see the list they are naming against.
- */
 export function DataSourceRail({
   sources,
   selectedId,
@@ -57,16 +31,9 @@ export function DataSourceRail({
   isCreating: boolean;
   onDelete: (source: DataSourceSummary) => void;
 }) {
-  // Whether the create row is open, and nothing else: the draft name and its
-  // collision error are the form's, so this is the one thing left that is not
-  // derivable — clicking `＋ New data source` opens an empty, autofocused
-  // field, which is a state an empty string cannot distinguish from closed.
   const [isNaming, setIsNaming] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
 
-  // Validate on submit, then on every keystroke after the first attempt — so a
-  // collision surfaces when the user commits and clears itself as they fix the
-  // name, without nagging about a blank field they are still filling in.
   const form = useForm({
     defaultValues: { name: '' },
     validationLogic: revalidateLogic(),
@@ -77,7 +44,6 @@ export function DataSourceRail({
       const created = await onCreate(value.name.trim());
       setIsNaming(false);
       formApi.reset();
-      // Land in the Source you just made; a create that failed leaves you put.
       if (created) onSelect(created.id);
     },
   });
@@ -99,8 +65,6 @@ export function DataSourceRail({
     // blur, which is why the regression test dispatches it explicitly.
     if (form.state.isSubmitting) return;
 
-    // An empty draft is an abandonment, not a validation failure: there is
-    // nothing to fix and nothing to tell the user about.
     if (form.state.values.name.trim().length === 0) {
       closeNaming();
       return;
@@ -139,9 +103,6 @@ export function DataSourceRail({
       ))}
 
       {isNaming ? (
-        // A plain row, not a `<form>`: one field with no submit control, so
-        // Enter is the commit and there is no implicit submission to route it
-        // through. TanStack Form owns the value and the validation either way.
         <div className="px-2 py-1">
           <form.Field name="name">
             {(field) => {
@@ -151,9 +112,6 @@ export function DataSourceRail({
                   <Input
                     autoFocus
                     aria-label="New data source name"
-                    // A placeholder, never a prefill: a field arriving
-                    // pre-filled with "My Documents" gets accepted unread, and
-                    // the partition ends up on paper only.
                     placeholder="e.g. Work notes"
                     value={field.state.value}
                     disabled={isCreating}
@@ -162,13 +120,6 @@ export function DataSourceRail({
                       if (evt.key === 'Enter') commit();
                       if (evt.key === 'Escape') closeNaming();
                     }}
-                    // Commit on blur as well as Enter — the row is the field, so
-                    // clicking away is a finish, not an abandonment. Clicking
-                    // ANOTHER rail control is the exception: reaching for a
-                    // row's trash or switching Source is that action, not a
-                    // finish, and creating a Source out of it would be a create
-                    // the user never asked for. The draft stays open and
-                    // uncommitted instead, so nothing typed is lost either.
                     onBlur={(evt) => {
                       field.handleBlur();
                       const movedTo = evt.relatedTarget;

@@ -11,11 +11,6 @@ import {
 } from '../schemas/folder-schema';
 import { createTRPCRouter, db, protectedProcedure } from '../trpc';
 
-// The Folder-ownership rule, owned by the folders module. A caller may only
-// reference their own Folder. Kept here (not inlined in `chat.setFolder`) so the
-// `chat_folder` table is only ever queried through this module — `setFolder`
-// asserts ownership through this helper rather than a naked Drizzle query in the
-// router body. Throws NOT_FOUND when the Folder does not exist for the caller.
 export async function assertFolderOwned(folderId: string, userId: string) {
   const [folder] = await db
     .select({ id: chatFolder.id })
@@ -29,11 +24,6 @@ export async function assertFolderOwned(folderId: string, userId: string) {
   return folder;
 }
 
-// Folder CRUD. Folders are app-owned `chat_folder` rows scoped to the caller;
-// the Conversation→Folder assignment lives on the Mastra thread metadata and is
-// managed by `chat.setFolder`, not here. Deleting a Folder does NOT touch member
-// threads — their `folderId` simply stops resolving (lazy delete), returning
-// those Conversations to their Date Bucket with no per-Conversation write.
 export const foldersRouter = createTRPCRouter({
   list: protectedProcedure.query(async ({ ctx }) => {
     const { id: userId } = ctx.session.user;
@@ -73,8 +63,6 @@ export const foldersRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const { id: userId } = ctx.session.user;
 
-      // Scoped delete: a caller can only delete their own Folder. Member threads
-      // are intentionally left untouched (lazy delete).
       await db
         .delete(chatFolder)
         .where(and(eq(chatFolder.id, input.id), eq(chatFolder.userId, userId)));

@@ -1,17 +1,3 @@
-/**
- * useBillingRedirect — integration/hooks.
- *
- * The Billing redirect module is the single home for the create-session →
- * redirect-URL → navigate flow, the loading toast, and the typed billing-error →
- * toast mapping. Because useCheckout and useStripeTesting both compose it, the
- * redirect flow is asserted once here; the compositions assert only their added
- * routing. Drive the real hook through a real QueryClient with the network faked
- * at the HTTP boundary (MSW); toasts asserted as DOM text via the real
- * <ToastContainer /> (never mock react-toastify, the tRPC client, or a hook).
- * Navigation goes through globalThis.location.href, stubbed here (href only) so
- * the destination is observable without breaking the tRPC httpLink URL, which
- * resolves against location.origin.
- */
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { TRPCError } from '@trpc/server';
 import { setupServer } from 'msw/node';
@@ -145,7 +131,6 @@ describe('useBillingRedirect', () => {
 
     act(() => result.current.checkout('price_standard_test'));
 
-    // Proves the structural (typed-code) branch, not substring matching.
     expect(
       await screen.findByText(/you already have an active subscription/i),
     ).toBeInTheDocument();

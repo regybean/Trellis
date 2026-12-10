@@ -1,11 +1,3 @@
-/**
- * The shipped table, scheduled with a runner that runs nothing.
- *
- * The scheduler's own suite proves it honours `after`. This one proves the
- * table says what the gate means: that `build` is primed before the two stages
- * that need it, that everything else overlaps, and that the one stage allowed
- * to downgrade a failure downgrades only the failure it is allowed to.
- */
 import { describe, expect, it } from 'vitest';
 
 import { runSchedule } from '../../../schedule';
@@ -13,8 +5,6 @@ import { QUALITY_GATE_STAGES, tolerated } from '../../../stages';
 
 describe('the gate table', () => {
   it('primes build first and starts everything else alongside it', async () => {
-    // A runner that settles nothing until it is told to: two stages
-    // overlapping is only observable as "both started, neither finished".
     const started: string[] = [];
     const pending = new Map<string, () => void>();
     const schedule = runSchedule(QUALITY_GATE_STAGES, async (stage) => {
@@ -29,8 +19,6 @@ describe('the gate table', () => {
 
     await new Promise((resolve) => setImmediate(resolve));
 
-    // Everything started while `build` is still running — except the two
-    // stages that follow it, which is the whole of the table's ordering.
     expect(started).toContain('build');
     expect(started).toContain('check:exports');
     expect(started).toContain('audit');

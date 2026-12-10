@@ -3,9 +3,6 @@ import { ArrowRight, FileText, MessageCircle } from 'lucide-react';
 
 import { Button } from '@acme/ui';
 
-// App-owned home in the riso-press idiom: a full-bleed dot-grid canvas, an
-// oversized Bricolage masthead, a hard-shadowed pink stamp and boxed
-// "front-page" index. Feature routes are untouched — this is chrome (ADR 0011).
 const desks = [
   {
     n: '01',
@@ -28,7 +25,6 @@ export function Home() {
   return (
     <div className="riso-grid bg-background min-h-[calc(100vh-3.75rem)]">
       <section className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
-        {/* Masthead rule */}
         <div className="border-border flex items-center justify-between border-b-2 pb-3">
           <p className="text-muted-foreground font-mono text-[11px] tracking-[0.28em] uppercase">
             Vol. I — No. 1
@@ -39,7 +35,6 @@ export function Home() {
         </div>
 
         <div className="mt-10 grid gap-10 lg:grid-cols-12">
-          {/* Lede */}
           <div className="lg:col-span-8">
             <span className="bg-primary text-primary-foreground inline-block px-3 py-1 font-mono text-[11px] tracking-[0.22em] uppercase shadow-[4px_4px_0_0_var(--border)]">
               The RAG Press
@@ -84,7 +79,6 @@ export function Home() {
             </div>
           </div>
 
-          {/* Front-page index */}
           <aside className="lg:col-span-4">
             <div className="border-border bg-card border-2 p-5 shadow-[6px_6px_0_0_var(--border)]">
               <p className="text-muted-foreground border-border border-b-2 pb-2 font-mono text-[11px] tracking-[0.22em] uppercase">

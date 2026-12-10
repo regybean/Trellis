@@ -181,15 +181,6 @@ finish() {
 
 # ──────────────────────────────────────────────────────────────────────────
 # STAGES
-#
-# Walks one bank resync end to end: pin, sync, merge, hand the vendor branch
-# over, reinstall, verify. Every stage asks what state it is already in before
-# it does anything, so a half-finished resync can be resumed by re-running —
-# including one where the merge is already committed or already pushed.
-#
-# The stage that cannot be automated is the merge: resolving a three-way
-# conflict is a judgement call about which side is right. The wizard stops
-# there, waits, and carries on when the tree is clean.
 # ──────────────────────────────────────────────────────────────────────────
 
 TOTAL_STAGES=10
@@ -200,9 +191,6 @@ cd "$ROOT"
 MANIFEST="bank.manifest.json"
 BANK_LIB="tooling/bank/src/lib/bank.mjs"
 
-# Run a command without letting a non-zero exit abort the wizard. Every git and
-# pnpm call below goes through this: a merge that conflicts and a sync that
-# reports drift both exit non-zero by design, and neither is a wizard failure.
 run() {
   printf '  %s$ %s%s\n' "$DIM" "$*" "$RESET"
   set +e
@@ -212,10 +200,6 @@ run() {
   return $rc
 }
 
-# The vendor branch name the bank tool *in this working tree* will use. Read
-# from the source rather than hardcoded, because the whole point of this stage
-# is that the name has changed across versions: whichever copy of the tool is
-# checked out right now is the one whose name has to exist.
 tool_vendor_branch() {
   local name=""
   [[ -f "$BANK_LIB" ]] &&
@@ -227,16 +211,10 @@ have_branch() { git show-ref --verify --quiet "refs/heads/$1"; }
 vendor_branches() { git for-each-ref --format='%(refname:short)' 'refs/heads/vendor/*'; }
 merging() { git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; }
 conflicts() { git diff --name-only --diff-filter=U; }
-# One string field out of the manifest. Deliberately sed rather than node: this
-# runs in a tree that may not have installed yet, and against a manifest whose
-# only fields it needs are flat strings.
 manifest_field() {
   sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$MANIFEST" | head -n1
 }
 
-# Move the accumulated vendor history onto the name the current tool expects.
-# The branch is the merge base — the only record of what the bank last gave
-# you — so a rename is always right where a fresh orphan is always wrong.
 adopt_vendor_name() {
   local want="$1" others found=""
   have_branch "$want" && return 0
@@ -255,7 +233,6 @@ adopt_vendor_name() {
 
 banner "Bank resync"
 
-# ── 1 ─────────────────────────────────────────────────────────────────────
 stage "Preflight"
 if [[ ! -f "$MANIFEST" ]]; then
   warn "no $MANIFEST here — this repo does not subscribe to a bank."
@@ -283,7 +260,6 @@ if ! merging && [[ -n "$(git status --porcelain)" ]]; then
 fi
 pause
 
-# ── 2 ─────────────────────────────────────────────────────────────────────
 stage "Pin the ref"
 CURRENT_REF=$(manifest_field ref)
 say "Currently pinned to: $CURRENT_REF"
@@ -306,7 +282,6 @@ else
 fi
 pause
 
-# ── 3 ─────────────────────────────────────────────────────────────────────
 stage "Vendor branch — before the sync"
 VENDOR=$(tool_vendor_branch)
 say "The bank tool in this tree writes to: $VENDOR"
@@ -322,7 +297,6 @@ else
 fi
 pause
 
-# ── 4 ─────────────────────────────────────────────────────────────────────
 stage "What the bump would bring"
 if merging; then
   note "Skipped — a merge is already in progress."
@@ -332,7 +306,6 @@ fi
 printf '\n'
 pause
 
-# ── 5 ─────────────────────────────────────────────────────────────────────
 stage "Sync"
 if merging; then
   note "Skipped — a merge is already in progress."
@@ -348,7 +321,6 @@ else
 fi
 pause
 
-# ── 6 ─────────────────────────────────────────────────────────────────────
 stage "Preview what arrived"
 if ! have_branch "$VENDOR"; then
   warn "no $VENDOR branch — nothing to preview."
@@ -367,7 +339,6 @@ else
 fi
 pause
 
-# ── 7 ─────────────────────────────────────────────────────────────────────
 stage "Merge — your part"
 if ! merging && have_branch "$VENDOR" && git merge-base --is-ancestor "$VENDOR" HEAD 2>/dev/null; then
   printf '  %s✓%s already merged — %s is an ancestor of HEAD.\n' "$GREEN" "$RESET" "$VENDOR"
@@ -420,7 +391,6 @@ if merging; then
 fi
 pause
 
-# ── 8 ─────────────────────────────────────────────────────────────────────
 stage "Vendor branch — after the merge"
 WANTED=$(tool_vendor_branch)
 if [[ "$WANTED" != "$VENDOR" ]]; then
@@ -449,7 +419,6 @@ if have_branch "$VENDOR"; then
 fi
 pause
 
-# ── 9 ─────────────────────────────────────────────────────────────────────
 stage "Reinstall"
 say "The merge moved manifests, patches and the workspace file, so the lockfile"
 say "and node_modules are behind until this runs."
@@ -461,7 +430,6 @@ else
 fi
 pause
 
-# ── 10 ────────────────────────────────────────────────────────────────────
 stage "Verify"
 say "Auto-fix first, then the read-only gate."
 printf '\n'

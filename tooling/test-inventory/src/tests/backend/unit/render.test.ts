@@ -1,15 +1,3 @@
-/**
- * The report, asserted as a function over collected entries.
- *
- * Every shape here used to need a workspace on disk and a vitest per package to
- * produce, because the only way to reach the renderer was to run a collection.
- * Its input is a value now, so the rules that are genuinely about the *report* —
- * what a heading counts, which one disappears, where a stray file is filed —
- * are asserted without spawning anything.
- *
- * Structure only: headings, grouping and counts. The subprocess suite holds the
- * end-to-end contract, and neither asserts a literal block of markdown.
- */
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -21,7 +9,6 @@ const LAYERS = ['platform', 'features'];
 const CHAT_DIR = join('/repo', 'packages/features/chat');
 const REDIS_DIR = join('/repo', 'packages/platform/redis');
 
-/** A test file in the canonical layout, as `vitest list` reports it. */
 const testFile = (dir: string, ...segments: string[]) =>
   join(dir, 'src/tests', ...segments);
 
@@ -70,7 +57,6 @@ const collected: CollectedSuite[] = [
   }),
 ];
 
-/** The `## `/`### `/`#### ` headings of a report, in printed order. */
 function headings(report: string, level: number) {
   const prefix = `${'#'.repeat(level)} `;
   return report
@@ -133,7 +119,6 @@ describe('render counts what it printed', () => {
   });
 
   it('ends on the total and the number of packages it came from', () => {
-    // Four tests across three suites, two of which are the same package.
     expect(render(collected, { layers: LAYERS })).toContain(
       '**Total: 4 tests in 2 packages.**',
     );
@@ -184,7 +169,6 @@ describe('render narrows to the layers and kinds asked for', () => {
       layers: LAYERS,
       filters: { layer: new Set(['backend']) },
     });
-    // chat has one test on each side; under --layer backend it is worth one.
     expect(report).toContain('### @acme/chat (1 test)');
     expect(report).toContain('**Total: 3 tests in 2 packages.**');
   });

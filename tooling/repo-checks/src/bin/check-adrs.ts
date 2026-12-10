@@ -1,9 +1,3 @@
-/**
- * `pnpm check:adrs` — the ADR hygiene gate.
- *
- * Usage:
- *   tsx src/bin/check-adrs.ts [repo-root]
- */
 import { reportAndExit, resolveRoot } from '@acme/workspace-graph';
 
 import { ADRS_HELP, checkAdrs } from '../adrs';

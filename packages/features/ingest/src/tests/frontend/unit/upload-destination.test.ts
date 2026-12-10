@@ -1,15 +1,3 @@
-/**
- * upload-destination — unit.
- *
- * The rule the upload dialog renders controls for, driven without a DOM. Three
- * situations over one set of fields, so the cases are: which question is open,
- * what the advisory ceiling is for each answer, and which rejections the schema
- * produces on which field.
- *
- * Field paths matter as much as messages here — a rejection on the wrong path
- * renders beside the wrong control, which is the failure the dialog's inline
- * errors exist to prevent.
- */
 import type { ZodError } from 'zod';
 import { describe, expect, it } from 'vitest';
 
@@ -31,17 +19,14 @@ const sources = [
 
 const txt = (name: string) => new File(['content'], name);
 
-// 48 free in Work notes, nothing known about anything else.
 const headroom = (dataSourceId: string) =>
   headroomFor({
     documentCount: 2,
     cap: dataSourceId === WORK ? 50 : undefined,
   });
 
-// The caps query still in flight: no Source has a known ceiling.
 const capInFlight = () => headroomFor({ documentCount: 0, cap: undefined });
 
-/** The paths and messages a parse rejected on, in issue order. */
 const issues = (result: { error?: ZodError }) =>
   (result.error?.issues ?? []).map((issue) => [
     issue.path.join('.'),
@@ -80,8 +65,6 @@ describe('uploadDestinationMode', () => {
   });
 
   it('is create unprompted when the user has no Sources at all', () => {
-    // A new Source is then the only possible destination, and a select holding
-    // one create option is a select pretending to be a button.
     expect(
       uploadDestinationMode({
         inheritsDestination: false,
@@ -202,7 +185,6 @@ describe('uploadDocumentsSchema', () => {
   });
 
   it('rejects a colliding name in create mode with the rail’s own message', () => {
-    // One rule for both create sites: same folding, same message.
     expect(
       issues(
         fromRollUp.safeParse({

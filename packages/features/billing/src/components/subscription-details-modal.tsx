@@ -19,14 +19,12 @@ import {
 
 import { SubscriptionCancellation } from './stripe/stripe-cancellation';
 
-// Exporting interfaces so tests (and other consumers) can share a single source of truth
-// for the shape of subscription & token usage data rather than duplicating ad-hoc types.
 export interface SubscriptionDetails {
   subscription: string;
   currentPeriodEnd: number | null;
   currentPeriodStart: number | null;
   cancelAtPeriodEnd: boolean;
-  status: string; // Stripe status union not enforced here; tests/runtime can use specific literals
+  status: string;
 }
 
 interface CreditUsage {
@@ -44,7 +42,6 @@ interface SubscriptionDetailsModalProps {
   isLoading?: boolean;
 }
 
-// Format dates for display
 const formatDate = (timestamp: number | null) => {
   if (!timestamp) return 'N/A';
   return new Date(timestamp * 1000).toLocaleDateString('en-gb');
@@ -172,7 +169,6 @@ export function SubscriptionDetailsModal({
         </DialogHeader>
 
         <div className="space-y-6 p-1">
-          {/* Plan and Status */}
           <div className="flex items-center justify-between">
             <div className="space-y-2">
               <div>
@@ -197,7 +193,6 @@ export function SubscriptionDetailsModal({
             </div>
           </div>
 
-          {/* Billing Period Information */}
           {(currentPeriodStart ?? currentPeriodEnd) && (
             <div className="space-y-3">
               <h4 className="text-muted-foreground text-sm font-medium">
@@ -234,7 +229,6 @@ export function SubscriptionDetailsModal({
             </div>
           )}
 
-          {/* Credit Usage */}
           {creditUsageData && (
             <div className="space-y-3" data-testid="credit-usage-section">
               <h4 className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
@@ -251,7 +245,6 @@ export function SubscriptionDetailsModal({
                   </span>
                 </div>
 
-                {/* Custom Progress Bar */}
                 <div className="h-2.5 w-full rounded-full bg-gray-200 dark:bg-gray-700">
                   <div
                     className={`h-2.5 rounded-full transition-all duration-300 ease-in-out ${getProgressBarColor(creditUsageData.usagePercentage)}`}
@@ -283,7 +276,6 @@ export function SubscriptionDetailsModal({
             </div>
           )}
 
-          {/* Status Messages */}
           <div className="space-y-2">
             {!cancelAtPeriodEnd && subscription !== 'Basic' && (
               <div className="flex items-start gap-2 rounded-md border border-green-200 bg-green-50 p-3 dark:border-green-800 dark:bg-green-900/20">
@@ -314,7 +306,6 @@ export function SubscriptionDetailsModal({
             )}
           </div>
 
-          {/* Subscription Management Actions */}
           <SubscriptionCancellation
             subscriptionType={subscription}
             isCancelledAtPeriodEnd={cancelAtPeriodEnd}

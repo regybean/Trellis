@@ -1,50 +1,5 @@
 #!/usr/bin/env node
 // @ts-check
-/**
- * Setup wizard — author a consumer's `bank.manifest.json` from a selection.
- *
- * This is the first command a repo adopting the bank runs. It writes one file
- * and stops: the manifest naming the packages and bundles you take. It never
- * copies anything, never writes into `packages/`, and never touches the working
- * tree beyond that one file. `bank:sync` moves files, so seeding a new repo and
- * updating an old one are the same code path and the first sync is exercised on
- * day one rather than being a separate untested step.
- *
- * It records the names you gave and nothing more. The transitive closure is
- * **not** expanded into `packages`, because the sync resolves it at the pinned
- * ref — expanding it here would put back an authoring-time snapshot of the
- * closure, correct the day it is written and stale on the next upstream
- * dependency edit. What it does do is resolve the closure once, before writing,
- * to check every name exists at `ref`: the same failure the sync would give,
- * moved to the point where it is cheap to fix.
- *
- * Three surfaces, one derivation. `--upstream`/`--ref` with a selection is the
- * argument form, which is what makes a scripted setup repeatable and the write
- * path testable. `--list` prints what the bank offers at a ref and exits, so
- * learning a package name does not require already knowing it. A bare run opens
- * an interactive picker over that same offer and hands what it collects to the
- * same write. The picker is a shell: everything it renders comes from
- * `bankOffer` and `closurePreview`, and everything it writes goes through
- * `authorManifest`, so there is nothing behind it that only it can reach.
- *
- * Plain node and git, no dependencies: the repo this runs in has installed
- * nothing yet. The picker included — raw mode and keypress events are
- * `node:readline`, and the handful of escape sequences it needs are written out
- * here. Like `bank-sync.mjs`, this file is hand-vendored before the first sync
- * (docs/bank.md).
- *
- * Usage:
- *   node tooling/bank/src/setup-wizard.mjs                       # the picker (needs a TTY)
- *   node tooling/bank/src/setup-wizard.mjs --list --upstream <git url> --ref <bank tag>
- *   node tooling/bank/src/setup-wizard.mjs --upstream <git url> --ref <bank tag> \
- *     [--packages @acme/ui,@acme/logger] [--bundles docs,ci] [--force]
- *
- *   # or, once the first sync has arrived: pnpm setup:wizard -- --upstream ...
- *
- * Exit codes:
- *   0  bank.manifest.json written, the offer listed, or the review backed out of
- *   1  refused — nothing was written
- */
 import { emitKeypressEvents } from 'node:readline';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
@@ -79,13 +34,6 @@ const USAGE = `usage: node tooling/bank/src/setup-wizard.mjs [--list] --upstream
  */
 
 /**
- * The flags, off `node:util`'s `parseArgs`.
- *
- * `--flag=value`, a repeated flag and rejecting one nobody declared are all its
- * behaviour, and it is stdlib, so the "no dependencies, nothing installed yet"
- * constraint holds. Its errors are `TypeError`s aimed at the caller, so they are
- * re-raised as the phrased-for-a-human refusal every other abort path gives.
- *
  * @param {string[]} args
  */
 function parseFlags(args) {
@@ -118,15 +66,6 @@ const required = (flag, value) =>
   value?.trim() || fail(`--${flag} is required — ${USAGE}`);
 
 /**
- * The names behind a repeatable list flag.
- *
- * Both list flags accept `a,b` and repeat, so a generated invocation can build
- * them up either way. Names are deduplicated and sorted, which makes the written
- * manifest a function of the selection rather than of the order it was given —
- * the same selection twice produces the same file whether it was typed as
- * arguments or toggled on the menu, and re-running the wizard over its own
- * previous answer is a no-op diff.
- *
  * @param {string[] | undefined} entries
  * @returns {string[]}
  */
@@ -140,11 +79,7 @@ const names = (entries) =>
     ),
   ].sort();
 
-/* -- The offer, as text ---------------------------------------------------- */
-
 /**
- * Bundle descriptions in the bank are paragraphs; a row is one line.
- *
  * @param {string} description
  * @param {number} [width]
  */
@@ -163,9 +98,6 @@ const truncate = (line, width) =>
   line.length > width ? `${line.slice(0, width - 1)}…` : line;
 
 /**
- * The widest name in the offer, so both readers can put what follows it in a
- * column.
- *
  * @param {import("./lib/bank-closure.mjs").Offer} offer
  */
 const nameColumn = (offer) =>
@@ -178,13 +110,6 @@ const nameColumn = (offer) =>
   );
 
 /**
- * `--list`: what the bank offers at a ref, grouped the way the menu groups it.
- *
- * The gap this closes is that the only way to learn a package name was to
- * already know it — a name that does not exist at the ref is a refusal after a
- * network fetch, with nothing to consult. Same derivation as the menu, so the
- * two cannot disagree about what is on offer.
- *
  * @param {import("./lib/bank-closure.mjs").Offer} offer
  * @param {{ ref: string, sha: string }} at
  * @returns {string[]}
@@ -212,8 +137,6 @@ function offerLines(offer, { ref, sha }) {
   ];
 }
 
-/* -- The picker ------------------------------------------------------------ */
-
 const ANSI = {
   hideCursor: '\x1b[?25l',
   showCursor: '\x1b[?25h',
@@ -222,7 +145,6 @@ const ANSI = {
   up: (n) => (n > 0 ? `\x1b[${n}A` : ''),
 };
 
-/** How many pulled-in packages the preview names before it summarises. */
 const PREVIEW_ROWS = 8;
 
 /**
@@ -231,18 +153,10 @@ const PREVIEW_ROWS = 8;
  * @property {string} label
  * @property {string} [detail]
  * @property {"package" | "bundle"} [group]
- * @property {string} [fixed] Why it cannot be toggled, when it cannot.
+ * @property {string} [fixed]
  */
 
 /**
- * The menu, as rows.
- *
- * Rebuilt from the offer and the current preview on every keystroke rather than
- * mutated, because two kinds of row are not the user's to decide: an
- * `alwaysIncluded` bundle arrives with every selection, and `infra` is selected
- * by a package in the closure declaring `acme.infra`. Deriving both means the
- * menu shows what the sync will do rather than what was toggled.
- *
  * @param {import("./lib/bank-closure.mjs").Offer} offer
  * @param {import("./lib/bank-closure.mjs").Preview} preview
  * @returns {Row[]}
@@ -280,8 +194,6 @@ function menuRows(offer, preview) {
 }
 
 /**
- * What the selection drags in behind it, and which choice dragged each one.
- *
  * @param {import("./lib/bank-closure.mjs").Preview} preview
  * @returns {string[]}
  */
@@ -308,15 +220,6 @@ function previewLines(preview) {
 }
 
 /**
- * Open the checkbox menu and return what was chosen.
- *
- * Raw mode is why this needs a terminal and why it has a `finally`: a wizard
- * that leaves the shell with no echo and no cursor is worse than one that never
- * ran, so the restore covers `Ctrl-C`, an enter, and anything a render throws —
- * including a throw inside the keypress handler, which is why that handler
- * rejects rather than letting an exception escape into an event emitter, where
- * nothing would ever reach the restore.
- *
  * @param {import("./lib/bank-closure.mjs").Offer} offer
  * @param {string} header
  * @returns {Promise<{ packages: string[], bundles: string[] }>}
@@ -341,15 +244,9 @@ async function pickSelection(offer, header) {
    * @returns {string[]}
    */
   function frame(rows, preview) {
-    // `||` rather than `??`: a terminal that reports zero columns is telling us
-    // it does not know, and laying out to a width of -1 renders nothing at all.
     const width = (process.stdout.columns || 80) - 1;
     const head = [header, ''];
     const tail = previewLines(preview);
-    // The window is what is left of the terminal once the header, the preview
-    // and the scroll line have taken theirs. Every line is truncated to the
-    // width for the same reason the count matters: one wrapped line and the
-    // redraw would erase the wrong number of rows.
     const room = Math.max(
       3,
       (process.stdout.rows || 24) - head.length - tail.length - 2,
@@ -455,8 +352,6 @@ async function pickSelection(offer, header) {
 }
 
 /**
- * One line of input, on the terminal the picker already requires.
- *
  * @param {string} question
  */
 async function ask(question) {
@@ -464,9 +359,6 @@ async function ask(question) {
   try {
     return (await rl.question(question)).trim();
   } catch (error) {
-    // Ctrl-D at a prompt is an answer — stop, having written nothing. readline
-    // reports it as an `AbortError`, which unhandled would end a wizard run in
-    // a stack trace.
     if (!(error instanceof Error) || error.name !== 'AbortError') throw error;
     return fail(`cancelled — no ${MANIFEST} has been written.`);
   } finally {
@@ -474,16 +366,7 @@ async function ask(question) {
   }
 }
 
-/* -- Writing --------------------------------------------------------------- */
-
 /**
- * Turn a selection into the manifest, whichever surface collected it.
- *
- * Both paths land here, which is what makes a picker run and the equivalent
- * argument run produce the same file. `confirm` is the picker's review step: it
- * sees the manifest and the paths it resolved to, and answering no leaves the
- * repo exactly as it was.
- *
  * @param {string} root
  * @param {Options} options
  * @param {string} sha
@@ -491,20 +374,8 @@ async function ask(question) {
  * @param {(manifest: import("./lib/bank.mjs").Manifest, include: string[]) => Promise<boolean>} [confirm]
  */
 async function authorManifest(root, options, sha, offer, confirm) {
-  // `--force` replaces a *selection*. `omit` and `contributable` are the two
-  // fields a consumer maintains by hand as it matures, and no selection passed
-  // here can reconstruct either, so they are carried across rather than reset —
-  // otherwise a re-run silently drops an allowlist someone reviewed path by
-  // path. Without `--force` there is nothing to carry: the write refuses.
   const existing = options.force ? readManifestIfAny(root) : undefined;
 
-  // A bundle the bank marks `alwaysIncluded` arrives whether or not the manifest
-  // names it, so recording it is noise that reads like an opt-in — and would
-  // read like an opt-*out* were it ever removed. Asking for what you were
-  // getting anyway is a reasonable thing to type, so it is dropped and said so
-  // rather than refused. The flag is read off the offer at `sha`, which is why
-  // no bundle name appears here; an unknown name is left in for `resolveInclude`
-  // to reject, so the "no such bundle" message stays in one place.
   const always = offer.bundles
     .filter((bundle) => bundle.alwaysIncluded)
     .map((bundle) => bundle.name);
@@ -520,14 +391,9 @@ async function authorManifest(root, options, sha, offer, confirm) {
     packages: options.packages,
     bundles: options.bundles.filter((name) => !always.includes(name)),
     omit: existing?.omit ?? [],
-    // Back-flow stays a decision a human makes while reading a diff, so the
-    // allowlist is never seeded — see docs/bank.md.
     contributable: existing?.contributable ?? [],
   };
 
-  // Strict: a name that does not resolve aborts here, naming it, with no file
-  // written. Resolving is also the only way to know what the selection covers,
-  // which is worth showing before the sync goes and fetches it.
   const { include, warnings } = resolveInclude(sha, manifest);
   for (const warning of warnings) console.log(warning);
 
@@ -561,12 +427,6 @@ async function authorManifest(root, options, sha, offer, confirm) {
 }
 
 /**
- * The bare run: upstream, ref, the menu, then a review.
- *
- * The manifest check comes before any of it. `writeManifest` would refuse at the
- * end anyway, but refusing after someone has typed a URL and toggled their way
- * down a menu is a worse way to learn it.
- *
  * @param {string} root
  * @param {boolean} force
  */
@@ -639,9 +499,6 @@ async function main() {
     return;
   }
 
-  // Nothing to go on. On a terminal that is the picker's cue; piped or in CI
-  // there is no terminal to drive and half a menu in a pipe helps nobody, so it
-  // names the form that does work there instead.
   if (!flags.upstream && !flags.ref && !packages.length && !bundles.length) {
     if (!process.stdin.isTTY || !process.stdout.isTTY)
       fail(
@@ -665,8 +522,6 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  // The manifest is written last, so every abort path above leaves the repo
-  // exactly as it was.
   if (!(error instanceof BankError)) throw error;
   console.error(`setup:wizard: ${error.message}`);
   process.exit(EXIT_ERROR);

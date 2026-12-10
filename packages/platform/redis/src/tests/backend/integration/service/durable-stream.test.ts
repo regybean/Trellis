@@ -5,15 +5,6 @@ import { nsKey } from '../../../../client';
 import { createDurableStream, HEAD_CURSOR } from '../../../../durable-stream';
 import { flushTestDb } from '../../../../testing';
 
-/**
- * Durable-stream primitive — integration test against a REAL Redis (the isolated
- * logical DB from this suite's vitest config), no mocks: the whole point is the
- * round-trip through a live stream. This is the single place the shared poll
- * loop, the cursor-seed policies, the abort-aware `delay`, and the encode/parse
- * round-trip are tested — the three consumers (chat/ingest/notifications) inherit
- * it instead of re-testing their own copies.
- */
-
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function waitFor(predicate: () => boolean, timeoutMs = 2000) {
@@ -24,9 +15,6 @@ async function waitFor(predicate: () => boolean, timeoutMs = 2000) {
   }
 }
 
-// A tiny discriminated wire shape, encoded/decoded through the primitive exactly
-// as a real caller would — one field is always present, one rides conditionally,
-// exercising the fold + validate round-trip.
 interface Evt {
   kind: 'tick' | 'end';
   note?: string;
@@ -54,7 +42,6 @@ const makeStream = (suffix: string) =>
     codec,
   });
 
-// Drain a tail generator in the background into an array until aborted/closed.
 function drainInto(
   gen: AsyncGenerator<StreamEntry<Evt>>,
   sink: StreamEntry<Evt>[],
@@ -127,9 +114,6 @@ describe('tail cursor-seed policies', () => {
   });
 
   it('seeding from lastId skips the backlog and delivers only new entries', async () => {
-    // This is the notifications tail-from-now policy — and its clock-skew fix:
-    // the seed is a REAL Redis id, not `Date.now()`, so a host/Redis clock drift
-    // can never place the cursor in Redis' future and drop live events.
     const stream = makeStream('lastid-seed');
     await stream.write({ kind: 'tick', note: 'old-1' });
     await stream.write({ kind: 'tick', note: 'old-2' });
@@ -162,7 +146,6 @@ describe('tail transform', () => {
     await stream.write({ kind: 'tick', note: 'b' });
     await stream.write({ kind: 'tick', note: 'c' });
 
-    // Collapse a whole batch of ticks into one, tagged with the LAST id.
     const coalesce = (batch: StreamEntry<Evt>[]): StreamEntry<Evt>[] => {
       const last = batch.at(-1);
       if (!last) return [];
@@ -186,7 +169,6 @@ describe('tail transform', () => {
     const entries = await stream.read();
     const lastId = entries.at(-1)?.id;
     expect(seen[0]?.event.note).toBe('abc');
-    // Cursor advanced past the whole batch even though 2 of 3 were coalesced away.
     expect(seen[0]?.id).toBe(lastId);
     controller.abort();
     await done;
@@ -208,11 +190,9 @@ describe('tail keepGoing', () => {
     const done = drainInto(gen, seen);
 
     await waitFor(() => seen.length === 1);
-    // Flip the predicate AND append a final entry: the one-more-drain must catch
-    // an entry written just before the source went away, then close on its own.
     live = false;
     await stream.write({ kind: 'end', note: 'last' });
-    await done; // self-closes — no abort
+    await done;
 
     expect(seen.map((e) => e.event.note)).toStrictEqual(['live', 'last']);
   });
@@ -223,7 +203,6 @@ describe('tail abort', () => {
     const stream = makeStream('abort');
     const controller = new AbortController();
     const seen: StreamEntry<Evt>[] = [];
-    // Long poll interval: only the abort-aware delay can close this quickly.
     const done = drainInto(
       stream.tail(HEAD_CURSOR, {
         pollMinMs: 10_000,

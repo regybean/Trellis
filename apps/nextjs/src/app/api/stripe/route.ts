@@ -28,7 +28,6 @@ export async function POST(req: NextRequest) {
       env.STRIPE_WEBHOOK_SECRET,
     );
 
-    // Use the processEvent function from our stripe utilities
     await processEvent(event);
   }
 

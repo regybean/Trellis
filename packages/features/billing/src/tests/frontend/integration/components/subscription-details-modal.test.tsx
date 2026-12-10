@@ -1,11 +1,3 @@
-/**
- * SubscriptionDetailsModal — integration/components.
- *
- * The modal is fed subscriptionData via props (no hook/network of its own).
- * The child SubscriptionCancellation renders real — it uses useCheckout which
- * calls useTRPC, so we register a createDashboardSession handler for tests
- * that render a paid plan (Basic hides the child). Assert the modal's own DOM.
- */
 import { screen } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -21,10 +13,6 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-// A handler for createDashboardSession — needed whenever SubscriptionCancellation
-// renders (i.e. when subscription !== 'Basic'), even if we don't click the button.
-// The component only fires the mutation on click; the handler is registered
-// preemptively because onUnhandledRequest:'error' would trip on any accidental call.
 const dashboardHandler = trpcMsw.account.createDashboardSession.mutation(
   () => ({
     success: true,
@@ -220,7 +208,6 @@ describe('SubscriptionDetailsModal', () => {
       status: 'active',
     };
 
-    // Low usage => green
     renderWithProviders(
       <SubscriptionDetailsModal
         isOpen={true}
@@ -239,7 +226,6 @@ describe('SubscriptionDetailsModal', () => {
       expect(progresses.at(-1)?.className).toMatch(/bg-green-600/);
     }
 
-    // Medium usage => yellow
     renderWithProviders(
       <SubscriptionDetailsModal
         isOpen={true}
@@ -258,7 +244,6 @@ describe('SubscriptionDetailsModal', () => {
       expect(progresses.at(-1)?.className).toMatch(/bg-yellow-600/);
     }
 
-    // High usage => red
     renderWithProviders(
       <SubscriptionDetailsModal
         isOpen={true}

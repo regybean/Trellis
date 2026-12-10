@@ -4,11 +4,6 @@ import { z } from 'zod';
 
 import { ragSchema } from './documents-schema';
 
-// Drizzle mirrors of the tables Mastra Memory (PostgresStore) creates at runtime
-// in the app database. Kept so conversations stay queryable with Drizzle; the
-// matching migration is generated but marked applied — Mastra owns the DDL.
-// Mastra namespaces these under the per-app schema (see vector.ts RAG_SCHEMA).
-
 export const mastraThreads = ragSchema.table('mastra_threads', {
   id: text('id').primaryKey(),
   resourceId: text('resourceId').notNull(),

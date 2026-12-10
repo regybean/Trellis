@@ -11,19 +11,12 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-// Same destinations as the Next.js slim sidebar — deliberately re-arranged into a
-// dense icon rail to prove the shell can diverge while the routes/features match.
 const navItems: NavItem[] = [
   { title: 'Chat', to: '/chat-assistant', icon: MessageSquare },
   { title: 'Documents', to: '/documents', icon: FileText },
 ];
 
-/**
- * App-owned layout chrome: a fixed left rail + top bar in a dark, dense,
- * monospace "developer console" style. Shell/chrome is always app-owned
- * (ADR 0011), and the slim app has no auth UI (no sign-in); the feature
- * components rendered inside `children` are untouched.
- */
+// See docs/adr/0011-remove-compositions-layer.md
 export function ConsoleShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-screen w-full overflow-hidden">

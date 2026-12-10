@@ -1,13 +1,3 @@
-/**
- * What the gate says when it is done.
- *
- * The summary is the whole user interface of a command that prints nothing for
- * minutes, and an agent greps the assembled log for the stage that failed. Both
- * are a function over the settled results, so the expected text here is a
- * literal — taken from the shell implementation this replaced, which is what
- * makes it an independent source of truth rather than a restatement of the
- * code below it.
- */
 import { describe, expect, it } from 'vitest';
 
 import type { Stage, StageResult } from '../../../stages';

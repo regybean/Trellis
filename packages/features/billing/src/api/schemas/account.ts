@@ -24,15 +24,10 @@ export const GetUserSubscriptionRequest = z.object({
   userId: z.string().min(1, 'User ID is required'),
 });
 
-// Admin-only, localstripe-only: move a user between billing tiers directly
-// (no Stripe Checkout). 'Basic' cancels any paid subscription.
 export const SetUserTierRequest = z.object({
   userId: z.string().min(1, 'User ID is required'),
   email: z.email('A valid email is required'),
   tier: z.enum(['Basic', 'Standard', 'Pro']),
-  // The Stripe product the paid tier maps to, resolved on the client from the
-  // billing env so this dev-only admin tool needs no server plan IDs. Omitted
-  // for `Basic`.
   productId: z.string().optional(),
 });
 

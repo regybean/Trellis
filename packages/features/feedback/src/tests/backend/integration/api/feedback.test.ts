@@ -1,15 +1,3 @@
-/**
- * Feedback Router Tests
- *
- * Testing philosophy:
- * - Exercise the ownership seam end-to-end against a real DB
- * - "zero, one, many" coverage for reads
- * - Mock only env/external services (see setup.ts); DB/Redis are real
- *
- * The `submit` mutation is the worked example: a Drizzle-owned row that
- * annotates Mastra-owned ids, with integrity enforced in code.
- */
-
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { TestContextOptions } from '../../utils/test-context';
@@ -36,9 +24,6 @@ describe('feedbackRouter', () => {
     await cleanupTestData();
   });
 
-  // ==========================================================================
-  // MIDDLEWARE TESTS (test once since all procedures share the same middleware)
-  // ==========================================================================
   describe('middleware (tested once)', () => {
     it('rejects unauthenticated callers', async () => {
       const ctx = {
@@ -144,7 +129,6 @@ describe('feedbackRouter', () => {
 
       expect(updated.rating).toBe('down');
 
-      // Still a single row for (user, message).
       const current = await caller.feedback.forMessage({ messageId });
       expect(current?.rating).toBe('down');
     });
@@ -189,7 +173,6 @@ describe('feedbackRouter', () => {
         rating: 'up',
       });
 
-      // A different caller sees no feedback for the same message.
       const other = callerFor(createTestUserId('other'));
       await expect(
         other.feedback.forMessage({ messageId }),

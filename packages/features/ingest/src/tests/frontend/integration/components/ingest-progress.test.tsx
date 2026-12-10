@@ -1,12 +1,3 @@
-/**
- * IngestProgress (Variant A dense rows) — integration/components.
- *
- * The pure `IngestProgressView` is driven directly with synthetic hook state
- * (files + summary) and asserted through the rendered DOM — the SSE tail that
- * feeds it in production isn't drivable in jsdom, so the view is prop-driven and
- * tested in isolation. Assert per-file rows, stage pills, in-list failure lines,
- * and the summary strip.
- */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -23,8 +14,6 @@ import {
   deriveSummary,
 } from '../../../../hooks/ingest-progress-reducer';
 
-// `PerFileProgress` is a discriminated union (`error` only on `failed`), so the
-// factory branches rather than spreading a flat partial over it.
 const file = (
   over: {
     jobId?: string;
@@ -85,12 +74,10 @@ describe('IngestProgressView', () => {
 
     expect(screen.getByText('unparseable document')).toBeInTheDocument();
     expect(screen.getByText('Failed')).toBeInTheDocument();
-    // Exactly one error line — the healthy row carries none.
     expect(screen.getAllByText(/unparseable document/)).toHaveLength(1);
   });
 
   it('renders the summary strip while a batch is in progress', () => {
-    // 3 files: 1 done, 2 in-flight.
     renderView([
       file({ uploadId: 'u1', stage: 'done' }),
       file({ uploadId: 'u2', stage: 'parsing' }),
@@ -112,7 +99,6 @@ describe('IngestProgressView', () => {
   });
 
   it('renders from reducer-derived state end to end', () => {
-    // Feed the panel the exact derivations the hook produces.
     const files = deriveFiles({
       byId: {
         u1: file({ uploadId: 'u1', filename: 'x.pdf', stage: 'done' }),

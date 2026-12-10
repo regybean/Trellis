@@ -1,16 +1,3 @@
-/**
- * A throwaway bank and a throwaway consumer, in a temp dir, for the bank suites
- * as an ordinary three-way merge.
- *
- * Both halves of the bank are tested against real git repositories rather than
- * a fake: what is being asserted is what git itself does with the ancestry the
- * scripts build, so a mocked git would assert nothing. The sandbox never
- * touches the real repo — the only paths read out of it are the scripts, copied
- * in the way a consumer vendors them.
- *
- * Not a `.test.ts`, so vitest does not collect it.
- */
-
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -25,21 +12,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// src/tests/backend -> repo root is five levels up.
 export const repoRoot = resolve(here, '../../../../../');
 
-/**
- * What the sandbox's consumer runs the bank from: the three commands and the
- * two libs they share.
- *
- * A real consumer hand-copies four of these — the wizard, the sync and the two
- * libs (docs/bank.md, step 1) — and receives `bank-contribute.mjs` with the
- * first sync. The sandbox puts all five there at once because its cases start
- * mid-story, at a consumer that has already synced.
- *
- * Copied at their real repo-relative paths, because that is where a consumer
- * hand-copies them to and where the first bare-node run finds them.
- */
 const scriptSources = [
   'tooling/bank/src/bank-sync.mjs',
   'tooling/bank/src/bank-contribute.mjs',
@@ -48,11 +22,6 @@ const scriptSources = [
   'tooling/bank/src/lib/bank-closure.mjs',
 ];
 
-/**
- * Identity and config isolation for every git call, including the scripts' own.
- * `GIT_CONFIG_GLOBAL=/dev/null` keeps the developer's `~/.gitconfig` (aliases,
- * `merge.conflictStyle`, hooks) out of the assertions.
- */
 export const gitEnv = {
   ...process.env,
   GIT_CONFIG_GLOBAL: '/dev/null',
@@ -65,7 +34,6 @@ export const gitEnv = {
 
 const sandboxes: string[] = [];
 
-/** Call from an `afterEach` — every sandbox this file handed out is removed. */
 export function cleanupSandboxes() {
   for (const dir of sandboxes.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
@@ -101,12 +69,10 @@ export function writeJson(path: string, value: unknown) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-/** Paths a ref's tree holds, sorted — the "exactly these files" assertion. */
 export function treePaths(repo: string, ref: string) {
   return git(repo, ['ls-tree', '-r', '--name-only', ref]).split('\n').sort();
 }
 
-/** A twelve-line file, so the two sides can edit non-adjacent regions of it. */
 export function numberedLines(first: string, last: string) {
   return [
     first,
@@ -121,25 +87,13 @@ export interface Sandbox {
 }
 
 export interface SetupOptions {
-  /** Manifest `packages` — the workspace package names the consumer takes. */
   packages?: string[];
-  /** Manifest `bundles` — the named path groups it takes alongside them. */
   bundles?: string[];
-  /** Manifest `omit` — closure paths it supplies itself. */
   omit?: string[];
-  /** Manifest `contributable` — empty by default, exactly like a real one. */
   contributable?: string[];
-  /**
-   * Write the manifest at all. `false` leaves the consumer without one, which
-   * is the state `setup:wizard` runs in — it is the thing that authors it.
-   */
   manifest?: boolean;
 }
 
-/**
- * Write a workspace package: a `package.json` plus a source file, so the
- * package is both a graph node and a thing with content to merge.
- */
 export function writePackage(
   bank: string,
   path: string,
@@ -150,23 +104,6 @@ export function writePackage(
   write(bank, `${path}/index.js`, source);
 }
 
-/**
- * A bank that is a real pnpm workspace, because the closure is resolved from
- * one: `pnpm-workspace.yaml` defines the package set, each `package.json`
- * carries the dependency edges, and `bank.paths.json` carries the bundles and
- * the exclusions.
- *
- * The graph is small but has every shape the resolver has to handle: a package
- * with a workspace dependency (`@acme/db` → `@acme/logger` → the eslint config),
- * one declaring `acme.infra`, an app that the exclusions keep off the menu, a
- * bundle that is always included next to three that are chosen, and one of
- * those (`agents`) naming a nested *file* rather than a directory, the way the
- * real inventory names `.claude/settings.json`.
- *
- * The consumer gets its own file, the bank vendored under `tooling/bank/`, and a
- * manifest naming a selection — unless `manifest: false`, which is the
- * never-synced state `setup:wizard` runs in.
- */
 export function setup({
   packages = ['@acme/eslint-config', '@acme/prettier-config'],
   bundles = [],
@@ -267,10 +204,6 @@ export function setup({
     mkdirSync(dirname(target), { recursive: true });
     cpSync(join(repoRoot, source), target);
   }
-  // Written here rather than through `writeManifest` in `src/lib/bank.mjs`
-  // on purpose: this is the fixture the scripts are asserted against, and a
-  // fixture built by the code under test cannot catch that code agreeing with
-  // itself on the wrong field set.
   if (manifest) {
     write(
       consumer,
@@ -288,7 +221,6 @@ export function setup({
   return { bank, consumer };
 }
 
-/** Rewrites the consumer's `bank.manifest.json`, keeping the untouched fields. */
 export function editManifest(
   consumer: string,
   patch: Record<string, unknown>,
@@ -309,7 +241,6 @@ export interface Run {
   stderr: string;
 }
 
-/** Runs a vendored bank script, returning its exit code and both streams. */
 export function runScript(
   consumer: string,
   script: string,
@@ -323,8 +254,6 @@ export function runScript(
     input,
   });
   if (result.error) throw result.error;
-  // `status` is null only when a signal killed the child, which is a failure
-  // here like any other.
   return {
     status: result.status ?? -1,
     stdout: result.stdout,
@@ -332,17 +261,6 @@ export function runScript(
   };
 }
 
-/**
- * Evaluate an expression over the bank's own derivation, inside the consumer.
- *
- * `bankOffer` and `closurePreview` read git objects at a bank sha, so they
- * cannot be called from the vitest process: it is not in the sandbox and has
- * never fetched the bank. Running them where the scripts run — same vendored
- * libs, same repo, same fetch — keeps the assertion on the real derivation
- * rather than on a re-implementation of it.
- *
- * `sha` and `offer` are in scope for the expression.
- */
 export function derive<T>(
   { bank, consumer }: Sandbox,
   ref: string,
@@ -370,12 +288,10 @@ export function sync(consumer: string) {
   return run.stdout;
 }
 
-/** Merges the vendor branch the way the script tells the human to. */
 export function merge(consumer: string, extra: string[] = []) {
   return git(consumer, ['merge', '--no-edit', ...extra, 'vendor/bank']);
 }
 
-/** Sync and take the first merge — the state every later assertion starts from. */
 export function syncAndMerge(consumer: string) {
   sync(consumer);
   merge(consumer, ['--allow-unrelated-histories']);

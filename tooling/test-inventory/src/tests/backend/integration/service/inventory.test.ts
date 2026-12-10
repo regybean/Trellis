@@ -1,41 +1,3 @@
-/**
- * `pnpm test:inventory` — asserted at its stdout, which is its only contract.
- *
- * The tool is a command, so it is exercised the way the bank and secrets suites
- * exercise theirs: against a throwaway workspace, run as a subprocess. The
- * sandbox is a miniature of this repo — a `pnpm-workspace.yaml`, four packages
- * across three layer directories, each with a real vitest config built by
- * `backendProject` / `frontendProject` and real test files — so the assertions
- * are about a workspace's shape rather than about this month's test count. It is
- * a git repository because that is how the tool finds its root, the same way
- * every checker in this repo does.
- *
- * Package targets belong here for the same reason: naming a package needs no
- * dependency graph, so the sandbox can hold every case, including the two the
- * tool must refuse — a token that names nothing, and a short name that names
- * two things. App targets do need a resolved graph, so they are next door in
- * app-targets.test.ts, against the real repo.
- *
- * The `--layer`/`--kind`/`--out` flags are here too: the sandbox's layout is
- * the taxonomy those flags filter on, and a package that is frontend-only is
- * what makes "a package that keeps nothing loses its heading" assertable.
- *
- * The container assertion is the one worth explaining. A sandbox package's
- * `globalSetup` writes a marker file; the suite first runs `vitest list`
- * directly, without `VITEST_LIST_ONLY`, to prove the marker really is written
- * when globalSetup fires, then deletes it. If the carve-out ever regressed, the
- * inventory run would recreate it — which in the real repo is a testcontainer
- * and a schema push.
- *
- * One vitest behaviour is pinned here rather than assumed: `vitest list`
- * reports only the tests that would run, so a `.skip` never reaches the
- * inventory. The sandbox carries a skipped test to hold that fact still — if a
- * later vitest starts listing them, this suite says so.
- *
- * Structure is the contract, whitespace is not: nothing here asserts a literal
- * block of markdown.
- */
-
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -55,25 +17,18 @@ import { repoRoot } from '@acme/workspace-graph';
 const root = repoRoot();
 const CLI = join(root, 'tooling/test-inventory/src/cli.ts');
 
-/** Where the sandbox's marker lands if `globalSetup` runs. */
 const MARKER = 'packages/platform/p-one/global-setup-ran';
 
 let sandbox: string;
-/** The inventory the tool printed for the sandbox — the subject of every test. */
 let inventory: string;
-/** The same sandbox, narrowed by the filter flags. One run each, in setup. */
 let byLayer: string;
 let byKind: string;
-/** The same `--kind unit`, spelled the way `pnpm run -- …` forwards it. */
 let byKindViaPnpm: string;
 let byBoth: string;
 let byEveryLayerAndKind: string;
-/** The `--out` run: what reached stdout, and what landed in the file. */
 let outStdout: string;
 let outFile: string;
-/** What `vitest list` reports for one sandbox package, run directly. */
 let directNames: string[];
-/** Whether that direct run — no carve-out — wrote the marker. The control. */
 let globalSetupRanDirectly: boolean;
 
 function write(path: string, content: string) {
@@ -81,10 +36,6 @@ function write(path: string, content: string) {
   writeFileSync(path, content);
 }
 
-/**
- * A sandbox package: manifest, vitest config(s) and test files, plus the
- * `@acme/test-utils` link a real package resolves its config factory through.
- */
 function writePackage(
   dir: string,
   name: string,
@@ -105,23 +56,12 @@ function writePackage(
   }
 }
 
-/**
- * The parent vitest advertises itself through `VITEST_*`; a nested one must not
- * inherit that and mistake itself for a worker of this run.
- */
 function childEnv() {
   return Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith('VITEST')),
   );
 }
 
-/**
- * The CLI, as the sandbox sees it — the real one, run from the sandbox, which
- * is the only thing that makes "the root is wherever it was invoked" a claim
- * this suite tests rather than assumes. `--import tsx` rather than `pnpm exec`
- * for the same reason the tool runs vitest on this node: a package-manager
- * startup per invocation is time spent proving nothing.
- */
 function collect(...args: string[]) {
   return execFileSync(process.execPath, ['--import', 'tsx', CLI, ...args], {
     cwd: sandbox,
@@ -131,7 +71,6 @@ function collect(...args: string[]) {
   });
 }
 
-/** The same, for the cases where the failure is the subject. */
 function collectFailing(...args: string[]) {
   return spawnSync(process.execPath, ['--import', 'tsx', CLI, ...args], {
     cwd: sandbox,
@@ -147,9 +86,6 @@ beforeAll(() => {
     join(sandbox, 'package.json'),
     `${JSON.stringify({ name: 'sandbox', private: true }, null, 2)}\n`,
   );
-  // The workspace the tool reads its layer directories from. Listed in the
-  // order pnpm-workspace.yaml happens to use — the report's dependency order is
-  // the tool's, not the file's.
   write(
     join(sandbox, 'pnpm-workspace.yaml'),
     [
@@ -160,15 +96,9 @@ beforeAll(() => {
       '',
     ].join('\n'),
   );
-  // The tool asks git where the root is, so the sandbox is a repository.
   execFileSync('git', ['init', '--quiet'], { cwd: sandbox, stdio: 'ignore' });
-  // One resolution point, exactly as in this repo: every dependency (vitest
-  // included) is found through the root node_modules.
   symlinkSync(join(root, 'node_modules'), join(sandbox, 'node_modules'));
 
-  // Two platform packages whose directory order (p-one, p-two) is the reverse
-  // of their package-name order, so "alphabetical within a layer" is a claim
-  // about the names and not an accident of readdir.
   writePackage('packages/platform/p-one', '@sandbox/redis', {
     'vitest.config.backend.ts': [
       "import { backendProject } from '@acme/test-utils/vitest';",
@@ -240,11 +170,8 @@ beforeAll(() => {
       '',
     ].join('\n'),
   });
-  // No vitest config, so it never reaches the report — it is here only so the
-  // token `redis` names two packages and the matcher has to refuse to guess.
   writePackage('packages/shared/redis', '@other/redis', {});
 
-  // Both sides, so one package heading has to carry two group headings.
   writePackage('packages/features/chat', '@sandbox/chat', {
     'vitest.config.backend.ts': [
       "import { backendProject } from '@acme/test-utils/vitest';",
@@ -276,8 +203,6 @@ beforeAll(() => {
     ].join('\n'),
   });
 
-  // Baseline: with globalSetup running, the marker is written. This is what the
-  // inventory run must not do.
   const listed = join(sandbox, 'direct.json');
   execFileSync(
     process.execPath,
@@ -320,7 +245,6 @@ afterAll(() => {
   rmSync(sandbox, { recursive: true, force: true });
 });
 
-/** The `## `/`### `/`#### ` headings, in the order they were printed. */
 function headings(level: number, report = inventory) {
   const prefix = `${'#'.repeat(level)} `;
   return report
@@ -407,9 +331,6 @@ describe('pnpm test:inventory reports what vitest reports', () => {
   });
 
   it('omits a skipped test, which vitest list collects as nothing to run', () => {
-    // Not the tool's choice: `vitest list` (4.1) reports only tests whose mode
-    // is run/only, so a `.skip` is invisible to it. The inventory is what
-    // vitest says, so it is invisible here too — see the file header.
     expect(inventory).not.toContain('rejects a raw string');
   });
 });
@@ -488,7 +409,6 @@ describe('pnpm test:inventory narrows to the layers and kinds asked for', () => 
     expect(headings(4, byLayer).every((h) => h.startsWith('backend/'))).toBe(
       true,
     );
-    // @sandbox/ui is frontend-only, so the narrowed report has no place for it.
     expect(headings(3, byLayer).map((h) => h.split(' (')[0])).toEqual([
       '@sandbox/entitlements',
       '@sandbox/redis',
@@ -501,7 +421,6 @@ describe('pnpm test:inventory narrows to the layers and kinds asked for', () => 
   });
 
   it('recounts every heading against the narrowed set', () => {
-    // chat has one test on each side; under --layer backend it is worth one.
     const chat = headings(3, byLayer).find((h) =>
       h.startsWith('@sandbox/chat'),
     );
@@ -525,15 +444,12 @@ describe('pnpm test:inventory narrows to the layers and kinds asked for', () => 
   });
 
   it('reads that separator between a target and a flag too', () => {
-    // `pnpm test:inventory chat -- --kind unit` puts it mid-argv, where
-    // parseArgs would otherwise read the flags after it as more targets.
     expect(collect('@sandbox/chat', '--', '--kind', 'unit')).toBe(
       collect('@sandbox/chat', '--kind', 'unit'),
     );
   });
 
   it('intersects a target with a filter', () => {
-    // The target picks the packages, the filter picks the tests within them.
     const chatBackend = collect('@sandbox/chat', '--layer', 'backend');
     expect(headings(3, chatBackend).map((h) => h.split(' (')[0])).toEqual([
       '@sandbox/chat',

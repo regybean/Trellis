@@ -6,23 +6,6 @@ import { Button } from '@acme/ui';
 
 import type { DocumentRow } from '../hooks/use-documents-page';
 
-/**
- * The detail pane's Document list — the right-hand half of the master-detail.
- *
- * Prop-driven, like the rail and the progress panel: `documents` arrives already
- * narrowed to where the user is standing. Scoping the list here as well would
- * make "the Source you are standing in" a rule written in three places, and the
- * hook is the one that holds the selection.
- *
- * `isRollUp` is the `All documents` view, and the only mode that prints a Source
- * name on each row — inside one Source the name would be the same word repeated
- * down the column.
- *
- * Deleting a Document is a hover-revealed trash with NO confirmation. That is
- * the light end of the page's deliberate asymmetry: one file, re-uploadable in
- * seconds. The heavy end is deleting a Source that still has Documents, which
- * demands its name typed out.
- */
 export function DocumentsList({
   documents,
   isLoading,
@@ -63,8 +46,6 @@ export function DocumentsList({
   return (
     <ul className="divide-border divide-y">
       {documents.map((doc) => (
-        // The same filename in two Sources is two Documents, so the row key is
-        // the pair rather than the filename.
         <li
           key={`${doc.dataSourceId}:${doc.filename}`}
           className="group flex items-center justify-between py-2"
@@ -72,7 +53,6 @@ export function DocumentsList({
           <div>
             <p className="text-sm font-medium">{doc.filename}</p>
             <p className="text-muted-foreground text-xs">
-              {/* The Source name earns its place only in the roll-up. */}
               {isRollUp ? `${doc.dataSourceName} · ` : null}
               {doc.count} chunks
             </p>

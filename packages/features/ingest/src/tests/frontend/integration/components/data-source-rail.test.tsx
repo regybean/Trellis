@@ -1,19 +1,3 @@
-/**
- * DataSourceRail — integration/components.
- *
- * Prop-driven, like `IngestProgressView`: the rail's data comes from
- * `useDocumentsPage`, which the page test drives through MSW. Here we drive the
- * rail directly and assert only what it renders, because the cases worth
- * pinning at this level are presentation rules with no network in them — the
- * cap display, the disabled create control, and the spinner that stands in for
- * a count.
- *
- * Everything with an outcome beyond the rail's own DOM — create, collision,
- * selection, delete friction — is asserted on the page instead, where the
- * outcome is a row appearing or a mutation not happening rather than a callback
- * being invoked — including the blur rule, where the outcome of reaching for
- * another rail control mid-name is a Source appearing that should not.
- */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -35,8 +19,6 @@ const noop = () => {
   // the rail's callbacks belong to the page; these cases assert its DOM only
 };
 
-// No case below commits a name, so the rail never calls this and the row it
-// would resolve is never read — it exists to satisfy the prop.
 const uncalledCreate = () => Promise.resolve({ id: 'never-read' });
 
 interface RailOverrides {
@@ -48,9 +30,6 @@ interface RailOverrides {
 
 const renderRail = (over: RailOverrides = {}) => {
   const { sources = [], totalDocumentCount = 0, atCap = false } = over;
-  // `undefined` is a REAL value for the cap — it means "not known yet" — so it
-  // is read off the overrides rather than defaulted, which would silently turn
-  // an explicit `undefined` into 10 and test the opposite case.
   const maxDataSourcesPerUser =
     'maxDataSourcesPerUser' in over ? over.maxDataSourcesPerUser : 10;
 
@@ -121,7 +100,6 @@ describe('DataSourceRail', () => {
       ],
     });
 
-    // The only trace of an in-flight batch from outside its own Source.
     expect(screen.getByText('Upload in progress')).toBeInTheDocument();
     expect(screen.queryByText('4')).not.toBeInTheDocument();
     expect(screen.getByText('1')).toBeInTheDocument();

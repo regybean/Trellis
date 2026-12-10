@@ -1,23 +1,3 @@
-/**
- * useDocumentsPage — integration/hooks.
- *
- * The documents page's contract, driven directly: three queries compose into
- * rail rows, a derived selection, the two scoped lists and the advisory
- * headroom. Real hooks, a real QueryClient, MSW at the HTTP boundary — assert
- * returned state, never mock calls.
- *
- * What makes this worth a hook suite of its own rather than leaving it to the
- * page test: the derivations have cases the rendered page cannot reach. The
- * count roll-up spans Sources; headroom is `undefined` while the caps query is
- * in flight; and the derived selection's whole point is what happens when the
- * requested Source stops existing — which a page test can only produce by
- * deleting one.
- *
- * `IngestUploadProvider` is mounted around each render because the hook reads
- * the shared upload state for the in-flight destinations. Its SSE tail can't
- * connect in jsdom, so the progress snapshot is stubbed and the transport is
- * left to fail quietly, exactly as the page test does.
- */
 import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
@@ -100,8 +80,6 @@ describe('useDocumentsPage', () => {
     const { result } = renderPageHook();
 
     await waitFor(() => expect(result.current.sources).toHaveLength(3));
-    // One `documents.list` read feeds every row, so the rail costs no query
-    // per Source.
     expect(
       result.current.sources.map((s) => [s.name, s.documentCount]),
     ).toEqual([
@@ -150,9 +128,6 @@ describe('useDocumentsPage', () => {
   });
 
   it('DERIVES the selection, so a Source that stops existing lands you on the roll-up', async () => {
-    // The stored id is a request; the answer is whether a Source of that id is
-    // still there. A `useEffect` clearing the dangling id would paint one frame
-    // of a Source that is gone.
     let listCalls = 0;
     server.use(
       trpcMsw.dataSources.list.query(() => {
@@ -175,8 +150,6 @@ describe('useDocumentsPage', () => {
 
     act(() => result.current.deleteDataSource(WORK));
 
-    // The selection follows the list, not the click: once the refetch comes
-    // back without WORK in it, there is nothing to reconcile.
     await waitFor(() => expect(result.current.sources).toHaveLength(2));
     expect(result.current.selected).toBeNull();
   });
@@ -196,8 +169,6 @@ describe('useDocumentsPage', () => {
     const { result } = renderPageHook();
     await waitFor(() => expect(result.current.sources).toHaveLength(3));
 
-    // An advisory check that guesses is worse than one that waits: with three
-    // Sources and no known ceiling, create stays live.
     expect(result.current.maxDataSourcesPerUser).toBeUndefined();
     expect(result.current.atDataSourceCap).toBe(false);
     expect(result.current.headroom(WORK)).toBeUndefined();
@@ -231,7 +202,6 @@ describe('useDocumentsPage', () => {
     );
 
     expect(result.current.headroom(WORK)).toBe(3);
-    // An empty Source has its whole cap free.
     expect(result.current.headroom(EMPTY)).toBe(5);
   });
 
@@ -247,7 +217,6 @@ describe('useDocumentsPage', () => {
 
     expect(result.current.uploadsInView).toEqual([]);
     expect(result.current.uploadsSummary.total).toBe(0);
-    // Nothing in flight, so no row spins either.
     expect(result.current.sources.every((s) => !s.hasUploadInFlight)).toBe(
       true,
     );

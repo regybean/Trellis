@@ -3,7 +3,6 @@ import { z } from 'zod/v4';
 
 import { resolveAppEnv, webappSchema, withProfiles } from '@acme/env';
 
-/** The deploy-target selector, resolved at this slice's `process.env` edge. */
 const appEnv = resolveAppEnv(process.env.APP_ENV);
 
 /**
@@ -18,14 +17,11 @@ export function feedbackEnv() {
     client: {},
     shared: {
       NODE_ENV: z.enum(['development', 'production', 'test']),
-      // Per-app identity — Postgres/pgvector schema + Redis prefix.
       NEXT_PUBLIC_WEBAPP: webappSchema,
     },
     createFinalSchema: (shape) =>
       withProfiles(shape, appEnv, {
         default: { NODE_ENV: 'development' },
-        // Deliberate, not dead config: every key above is target-neutral, so
-        // there is nothing to overlay. Deleting these makes a deploy crash.
         staging: {},
         production: {},
       }),

@@ -1,20 +1,3 @@
-/**
- * Running `vitest list` — the only part of the tool that starts a process.
- *
- * The data source is `vitest list --json`, once per package vitest config. That
- * matters: it honours each package's real `include` and resolves computed names
- * (`it.each`), so the output is what actually runs rather than what a filesystem
- * glob guesses. Nothing here parses a test file. Note the corollary: `vitest
- * list` reports only what would run, so a `.skip` or `.todo` appears nowhere in
- * the inventory.
- *
- * `vitest list` normally runs `globalSetup`, which for a backend suite means
- * starting testcontainers and pushing a schema purely to print names. So this
- * sets `VITEST_LIST_ONLY`, which `backendProject` reads to omit `globalSetup`
- * (tooling/test-utils/src/vitest.ts) — collection needs no infra, and every
- * reachable `env.ts` still validates against `staticTestEnv`. Listing is
- * therefore seconds, and needs no container runtime at all.
- */
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -24,14 +7,8 @@ import { promisify } from 'node:util';
 import type { InventoryEntry } from './render';
 import type { Suite } from './suites';
 
-/** Rejects on a non-zero exit, with both streams on the error. */
 const run = promisify(execFile);
 
-/**
- * The workspace's own vitest, run directly on this node rather than through
- * `pnpm exec`: twenty package-manager startups is real time, and resolving from
- * the root manifest is the same lookup pnpm would do.
- */
 export function vitestBin(root: string) {
   const require = createRequire(join(root, 'package.json'));
   const manifestPath = require.resolve('vitest/package.json');
@@ -52,13 +29,6 @@ export function vitestBin(root: string) {
   return join(dirname(manifestPath), bin);
 }
 
-/**
- * `vitest list` for one suite, as the entries it reported.
- *
- * The JSON goes to a file rather than stdout: a config's own imports are free
- * to log, and mixing that into the stream we parse would make collection
- * fragile for no reason.
- */
 export async function listSuite(
   suite: Suite,
   { bin, scratch }: { bin: string; scratch: string },
@@ -73,13 +43,10 @@ export async function listSuite(
       [bin, 'list', '--config', suite.config, `--json=${out}`],
       {
         cwd: suite.dir,
-        // The one carve-out that keeps listing cheap. See the header.
         env: { ...process.env, VITEST_LIST_ONLY: '1' },
       },
     );
   } catch (error) {
-    // A vitest that cannot collect says why on its own streams; that is the
-    // whole report, so hand it back rather than paraphrasing it.
     const { stdout = '', stderr = '' } = (error ?? {}) as {
       stdout?: string;
       stderr?: string;
@@ -110,11 +77,6 @@ export async function listSuite(
   };
 }
 
-/**
- * Run `fn` over `items`, at most `limit` at a time. Collection is CPU-bound and
- * touches nothing shared, so the suites are independent and the only reason to
- * cap is not to swamp the machine.
- */
 export async function mapLimit<T, R>(
   items: readonly T[],
   limit: number,

@@ -15,12 +15,10 @@ export const securityConfig = defineConfig({
     ...pluginSonar.configs.recommended.rules,
     ...pluginUnicorn.configs.recommended.rules,
 
-    // Override currently unneeded rules
     'sonarjs/no-commented-code': 'off',
     'sonarjs/prefer-read-only-props': 'off',
     'sonarjs/todo-tag': 'off',
     'sonarjs/pseudo-random': 'off',
-    // Set to warn instead of error
     'sonarjs/no-unused-vars': 'warn',
     'sonarjs/no-dead-store': 'warn',
     'unicorn/no-null': 'off',

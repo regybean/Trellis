@@ -1,13 +1,3 @@
-/**
- * The whole command, driven with stages that are real processes and no part of
- * the real gate.
- *
- * This is the layer the unit suites cannot reach: a spawned process, its output
- * on disk, and the exit code the shell entry point hands back to `pnpm`. It
- * runs `node -e`, so it needs no infra and takes milliseconds — and a failing
- * stage here is a real non-zero exit, which is the contract a consumer's CI
- * depends on.
- */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,7 +25,6 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-/** Run the gate over a stage list and collect what it printed. */
 async function gate(stages: readonly Stage[]) {
   let printed = '';
   const code = await runQualityGate({

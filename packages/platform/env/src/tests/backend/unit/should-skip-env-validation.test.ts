@@ -2,9 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { shouldSkipEnvValidation } from '../../../should-skip-env-validation';
 
-// vitest sets VITEST in every worker, so cases that exercise the non-test
-// branches stub it to '' — the predicate only reads truthiness, so an empty
-// string models "absent". unstubAllEnvs restores the real values after each case.
 afterEach(() => {
   vi.unstubAllEnvs();
 });

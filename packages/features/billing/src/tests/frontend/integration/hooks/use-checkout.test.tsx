@@ -1,15 +1,3 @@
-/**
- * useCheckout — integration/hooks.
- *
- * The hook's contract: `checkout()` / `openBillingPortal()` fire the Stripe
- * session mutations, surface a redirect toast on success and an error toast on
- * failure, and expose an aggregate `isPending`. Drive the real hook through a
- * real QueryClient with the network faked at the HTTP boundary (MSW). Toasts are
- * asserted as DOM text via the real <ToastContainer /> (never mock
- * react-toastify). Redirects go through globalThis.location.href, intercepted
- * here (href only) so the assertion is observable without breaking the tRPC
- * httpLink URL, which resolves against location.origin.
- */
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { TRPCError } from '@trpc/server';
 import { setupServer } from 'msw/node';
@@ -54,9 +42,6 @@ beforeEach(() => {
   });
 });
 
-// renderHook drops sibling DOM (toasts render at document.body via a portal, so
-// they survive), but we mount the hook alongside a ToastContainer through
-// Providers, which already includes one.
 const renderUseCheckout = () =>
   renderHook(() => useCheckout(), { wrapper: Providers });
 

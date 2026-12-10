@@ -15,24 +15,8 @@ import {
   setSubscriptionCache,
 } from '../../../../subscriptions';
 
-/**
- * Service tests for the Credit storage layer against a REAL Redis (the isolated
- * logical DB from this suite's vitest config). No `@acme/redis` mock — in-repo
- * infra is exercised for real. The pure limit/window policy is covered in
- * `tests/domain/credit-policy.test.ts`.
- *
- * Tier is controlled the way production sets it: by seeding the Stripe
- * subscription cache in Redis (`setStripeCustomerId` + `setSubscriptionCache`),
- * which `getUserSubscriptionFromRedis` + `getSubscriptionType` then resolve.
- * The `credits.*` admin ops take the resolved `(subscription, tier)` (plan IDs
- * are config, injected, not read from env); `resolve` below stands in for the
- * entitlements provider, mapping the seeded product ids via `PLAN_IDS`.
- */
-
 const USER = 'user_1';
 
-/** The plan ids `seedTier`'s products map to — the billing-env values a
- *  provider would inject; here supplied directly (config is pure). */
 const PLAN_IDS = {
   standardPlanId: 'price_standard_test',
   proPlanId: 'price_pro_test',
@@ -41,15 +25,12 @@ const PLAN_IDS = {
 const keyFor = (tier: SubscriptionTier) => nsKey('credits', USER, tier);
 const now = () => Math.floor(Date.now() / 1000);
 
-/** Resolve `(subscription, tier)` the way the entitlements provider does, so a
- *  test can call the credit admin ops with what production passes them. */
 async function resolve(userId: string) {
   const subscription = await getUserSubscriptionFromRedis(userId);
   const tier = getSubscriptionType(subscription, PLAN_IDS);
   return { subscription, tier };
 }
 
-/** Seed a paid subscription so `credits.*` resolves the given tier for USER. */
 async function seedTier(userId: string, tier: 'Standard' | 'Pro') {
   const customerId = `cus_${userId}`;
   await setStripeCustomerId(userId, customerId);
@@ -107,7 +88,6 @@ describe('read (eager init)', () => {
     const result = await credits.read(USER, { status: 'none' }, 'Basic');
 
     expect(result).toMatchObject({ remaining: 250, limit: 250 });
-    // No immortal key: the eager-init write carries an expiry.
     expect(await redis.ttl(keyFor('Basic'))).toBeGreaterThan(0);
     expect(result.resetAt).toBeGreaterThan(now());
   });
@@ -163,7 +143,6 @@ describe('overrideExpiry', () => {
     expect(result.keyExisted).toBe(true);
     expect(result.previousExpiryTimestamp).not.toBeNull();
     expect(await redis.get(keyFor('Basic'))).toBe('99');
-    // ttl now reflects the new (further) expiry.
     expect(await redis.ttl(keyFor('Basic'))).toBeGreaterThan(1000);
   });
 

@@ -6,10 +6,6 @@ import {
 } from '../../../api/schemas/notification-schema';
 import { decodeNotification } from '../../../api/services/notification-stream';
 
-// Pure, no I/O, no mocks — the envelope round-trip and the codec's decode of a
-// folded Redis field record. `publish` writes the envelope as a single `payload`
-// JSON field; `decodeNotification` is its inverse (the primitive folds the raw
-// field array to the record this consumes).
 describe('notification envelope schema', () => {
   const envelope = {
     id: 'abc-123',

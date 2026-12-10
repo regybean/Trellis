@@ -1,9 +1,3 @@
-/**
- * Discovery against fixture repos rather than this one: what a closure declares
- * is the input, so the honest test is a workspace built to declare it.
- * Asserting against this checkout's own package set would encode its slices in
- * the assertions — the coupling the discovery replaced.
- */
 import { afterAll, describe, expect, it } from 'vitest';
 
 import {
@@ -22,19 +16,13 @@ afterAll(() => {
   removeWorkspaceFixtures();
 });
 
-/** A provisioning module declaring `declaration`, as a package would author it. */
 const declaring = (declaration: unknown) =>
   `export const PROVISIONING = ${JSON.stringify(declaration)};\n`;
 
-/**
- * A fixture whose packages are `{ <name>: { infra, seeds, provisioning } }`,
- * where `provisioning` is the declaration to write as that package's module.
- */
 interface FixturePackage {
   readonly infra?: readonly string[];
   readonly seeds?: Readonly<Record<string, unknown>>;
   readonly provisioning?: unknown;
-  /** Written verbatim instead of a declaration — for a module that is broken. */
   readonly module?: string;
 }
 

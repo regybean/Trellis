@@ -1,12 +1,3 @@
-/**
- * FeedbackButtons component tests.
- *
- * - `renderWithProviders` wraps the component in the tRPC + React Query providers.
- * - `trpcMsw` (msw-trpc) provides type-safe mocks for this feature's procedures.
- * - A real MSW `setupServer` intercepts the HTTP calls the tRPC client makes.
- *
- * No database or network is touched — only the tRPC HTTP layer is mocked.
- */
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';

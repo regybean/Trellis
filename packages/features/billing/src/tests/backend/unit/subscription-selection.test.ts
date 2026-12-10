@@ -1,14 +1,3 @@
-/**
- * The rule for "which of these is the customer's current subscription".
- *
- * Pure ranking logic, so it is asserted here rather than through a Stripe
- * server: the cases that matter are combinations of status and age, and
- * enumerating them against a real server would mean manufacturing dunning and
- * expiry states localstripe cannot reach. The integration side — that
- * `syncStripeDataToKV` actually routes its list through this — is covered in
- * `tests/backend/integration/service/stripe-sync.test.ts`.
- */
-
 import type Stripe from 'stripe';
 import { describe, expect, it } from 'vitest';
 
@@ -31,9 +20,6 @@ describe('selectCurrentSubscription', () => {
     expect(selectCurrentSubscription([only])).toBe(only);
   });
 
-  // The bug this rule exists for: a re-grant leaves a canceled predecessor
-  // beside the new active subscription. Both list orders must pick the active
-  // one — real Stripe documents newest-first, localstripe lists oldest-first.
   it('prefers an active subscription over a canceled one, in either list order', () => {
     const canceled = sub('sub_old', 'canceled', 100);
     const active = sub('sub_new', 'active', 200);
@@ -42,9 +28,6 @@ describe('selectCurrentSubscription', () => {
     expect(selectCurrentSubscription([active, canceled])).toBe(active);
   });
 
-  // Status outranks age, so an older live subscription beats a newer dead one.
-  // Otherwise a customer who was re-granted and then had the new subscription
-  // expire unpaid would read back off the expired one.
   it('prefers a live subscription over a newer terminal one', () => {
     const active = sub('sub_live', 'active', 100);
     const expired = sub('sub_dead', 'incomplete_expired', 999);
@@ -75,8 +58,6 @@ describe('selectCurrentSubscription', () => {
     expect(selectCurrentSubscription([newer, older])).toBe(newer);
   });
 
-  // Nothing left to rank on: same status, same creation second. The choice is
-  // arbitrary but must not vary run to run, so it settles on list order.
   it('is stable when status and creation time are identical', () => {
     const first = sub('sub_first', 'active', 100);
     const second = sub('sub_second', 'active', 100);

@@ -1,10 +1,3 @@
-/**
- * Turning a CLI token into a workspace package.
- *
- * "Short name" has to mean the same thing to `pnpm dev <app>` as it does to
- * `pnpm test:inventory <app>`, so the rule lives here once rather than in each
- * command that takes a package argument.
- */
 import path from 'node:path';
 
 import type { WorkspacePackage } from './workspace';

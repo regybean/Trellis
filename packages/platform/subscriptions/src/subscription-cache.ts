@@ -32,14 +32,8 @@ export const SubscriptionCacheSchema = z.discriminatedUnion('status', [
   }),
 ]);
 
-// The subscription/tier types are owned by the neutral `@acme/entitlements`
-// contract; this package owns the Zod schema that validates the Stripe-shaped
-// cache and re-exports the contract types alongside it.
 export type { SubscriptionCache, SubscriptionTier } from '@acme/entitlements';
 
-// Drift guard: the Stripe-shaped Zod schema must stay assignable to the neutral
-// `SubscriptionCache` contract type. A schema change that diverges from the
-// contract fails to compile here.
 type _SchemaConformsToContract =
   z.infer<typeof SubscriptionCacheSchema> extends ContractSubscriptionCache
     ? true

@@ -1,21 +1,3 @@
-/**
- * createIngestProcessor — direct invocation (integration).
- *
- * Calls the processor directly (not through a BullMQ runner) against real Redis +
- * Postgres (testcontainers). S3 is mocked (setup.ts) so `downloadFileFromS3` is
- * driven per test; embeddings are the fake model (setup.ts). `uploadDoc` runs FOR
- * REAL, so idempotency (uuidv5 chunk ids) is exercised end-to-end.
- *
- * We assert the seams the processor owns:
- *  - the per-file stage sequence on the progress stream (read back via the pure
- *    parser the reader uses);
- *  - `allSettled` isolation: a content-fail (empty file) stays green + counted +
- *    lets siblings finish; an infra-fail (download throws) rethrows and publishes
- *    NOTHING;
- *  - the single completion notification on the settled path (shape + once);
- *  - uuidv5 idempotency: a re-run adds no duplicate chunks.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Job } from '@acme/queue';
@@ -39,28 +21,18 @@ import { cleanupTestData } from '../../utils/test-context';
 
 const userId = 'user-ingest-proc';
 
-// Every upload needs a real destination Data Source: `uploadDoc` re-asserts
-// ownership immediately before the upsert, so an invented id indexes nothing.
-// Seeded per test through rag's own create function — never a raw insert, so
-// the fixture has exactly production's power and cannot lie in either
-// direction.
 let dataSourceId: string;
 
-// The processor takes a BullMQ Job; only `.data` is read. Cast the minimal shape
-// (mirrors chat's processor test) — constructing a full BullMQ Job is impractical.
 function makeJob(uploads: IngestJob['uploads']): Job<IngestJob> {
   return {
     data: { jobId: crypto.randomUUID(), userId, dataSourceId, uploads },
   } as Job<IngestJob>;
 }
 
-// A distinct filename per Upload so parallel test files never collide in the
-// shared vector DB.
 function uniqueName() {
   return `proc-${crypto.randomUUID()}.txt`;
 }
 
-// Wire `downloadFileFromS3` to return the given text for each s3Key.
 function stubDownloads(byKey: Map<string, string>) {
   vi.mocked(downloadFileFromS3).mockImplementation((key: string) => {
     const content = byKey.get(key);
@@ -72,7 +44,6 @@ function stubDownloads(byKey: Map<string, string>) {
   });
 }
 
-// Read the progress stream back through the same codec the reader uses.
 async function readProgress() {
   const entries = await ingestProgressStream(userId).read();
   return entries.map((entry) => entry.event);
@@ -101,8 +72,6 @@ describe('createIngestProcessor', () => {
   });
 
   afterEach(async () => {
-    // The Source's cascade takes its chunks with it, so this replaces the old
-    // per-filename cleanup loop — and exercises the production delete path.
     await deleteDataSource({ ownerId: userId, id: dataSourceId });
     await cleanupTestData();
   });
@@ -147,7 +116,6 @@ describe('createIngestProcessor', () => {
     const badName = uniqueName();
     const okKey = `uploads/j/ok/${okName}`;
     const badKey = `uploads/j/bad/${badName}`;
-    // The bad file is empty → uploadDoc throws DocumentParseError (content-fail).
     stubDownloads(
       new Map([
         [okKey, 'Good content worth chunking and embedding.'],
@@ -162,7 +130,6 @@ describe('createIngestProcessor', () => {
       ]),
     );
 
-    // The good sibling reached done; the bad one reached failed.
     const events = await readProgress();
     const okDone = events.some(
       (e) => e.uploadId === 'ok' && e.stage === 'done',
@@ -173,7 +140,6 @@ describe('createIngestProcessor', () => {
     expect(okDone).toBe(true);
     expect(badFailed).toBeDefined();
 
-    // A single completion notification, counting the failure but staying green.
     const [note] = await readNotifications();
     expect(note?.level).toBe('error');
     expect(note?.data).toMatchObject({
@@ -182,7 +148,6 @@ describe('createIngestProcessor', () => {
       failed: [{ uploadId: 'bad', filename: badName }],
     });
 
-    // The good document was indexed for real.
     const docs = await listDocuments({ ownerId: userId, dataSourceId });
     expect(docs.find((d) => d.filename === okName)?.count).toBeGreaterThan(0);
   });
@@ -190,7 +155,6 @@ describe('createIngestProcessor', () => {
   it('rethrows on an infra failure and publishes no completion', async () => {
     const filename = uniqueName();
     const s3Key = `uploads/j/u1/${filename}`;
-    // Download rejects — an infra failure (not a DocumentParseError).
     vi.mocked(downloadFileFromS3).mockRejectedValue(
       new Error('S3 unreachable'),
     );
@@ -199,7 +163,6 @@ describe('createIngestProcessor', () => {
       createIngestProcessor()(makeJob([{ uploadId: 'u1', filename, s3Key }])),
     ).rejects.toThrow('S3 unreachable');
 
-    // Per-file failed was still emitted, but NO completion notification fired.
     const events = await readProgress();
     expect(events.some((e) => e.stage === 'failed')).toBe(true);
     expect(await readNotifications()).toHaveLength(0);

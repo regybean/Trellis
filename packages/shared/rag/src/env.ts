@@ -11,19 +11,9 @@ import {
 
 import { RAG_DEVELOPMENT_PROFILE } from './development-profile';
 
-/** The deploy-target selector, resolved at this slice's `process.env` edge. */
 const appEnv = resolveAppEnv(process.env.APP_ENV);
 
 /**
- * RAG's environment, declared once. The dedicated vector database name, the
- * chunker knobs, the conversation-memory tunables (previously hardcoded in
- * `memory.ts`) and the Data Source caps plus retrieval `topK` are authored here
- * as profile values, and every one of them is env-overridable — they are the
- * operational knobs most likely to be retuned on a live deploy. The DB
- * connection host/port/creds stay with `@acme/db`; only the vector *name* is
- * rag's. Server-side — ingestion, the vector store and memory all run on the
- * backend.
- *
  * `MEMORY_SEMANTIC_RECALL` goes through `jsonEnv` rather than
  * `z.coerce.boolean()`: coercion is JavaScript truthiness, so `'false'` would
  * become `true` and an operator turning semantic recall off would have turned it
@@ -39,26 +29,15 @@ export const env = createEnv({
   client: {},
   shared: {
     NODE_ENV: z.enum(['development', 'production', 'test']),
-    // Per-app identity — names the Postgres/pgvector schema.
     NEXT_PUBLIC_WEBAPP: webappSchema,
   },
   server: {
     DB_VECTOR_NAME: z.string().nonempty(),
     CHUNK_SIZE: z.coerce.number().int().positive(),
     CHUNK_OVERLAP: z.coerce.number().int().nonnegative(),
-    // Conversation memory: how many trailing turns are loaded into context,
-    // whether semantic recall (vector search over history) is on, and the word
-    // cap for the auto-generated thread title.
     MEMORY_LAST_MESSAGES: z.coerce.number().int().positive(),
     MEMORY_SEMANTIC_RECALL: jsonEnv(z.boolean()),
     MEMORY_TITLE_WORD_CAP: z.coerce.number().int().positive(),
-    // Data Source quota caps. `@acme/rag` owns the entity and its rules, so the
-    // numbers are declared here and read by whoever enforces them — `@acme/ingest`
-    // at presign, authoritatively. The per-user cap is set by picker legibility
-    // (it is a checkbox list a user scans before making a privacy decision), not
-    // by cost; the per-Source cap is what bounds query latency, because a
-    // filtered vector query scans every row matching the filter rather than
-    // using the HNSW index.
     MAX_DATA_SOURCES_PER_USER: z.coerce.number().int().positive(),
     MAX_DOCUMENTS_PER_DATA_SOURCE: z.coerce.number().int().positive(),
     // Chunks retrieved per vector-query tool call, flat over the union of the
@@ -70,10 +49,6 @@ export const env = createEnv({
   createFinalSchema: (shape) =>
     withProfiles(shape, appEnv, {
       default: { ...RAG_DEVELOPMENT_PROFILE, NODE_ENV: 'development' },
-      // Deliberate, not dead config: chunker knobs, memory tunables and the
-      // vector *name* are target-neutral — the connection they name belongs to
-      // `@acme/db`, which is where the address lives and where it is unauthored
-      // on these targets. Deleting these makes a deploy crash.
       staging: {},
       production: {},
     }),

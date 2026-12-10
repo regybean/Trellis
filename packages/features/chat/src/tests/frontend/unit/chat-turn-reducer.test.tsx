@@ -1,13 +1,3 @@
-/**
- * Client Turn state machine — unit.
- *
- * Pure input→output over the reducer: given a `TurnState` + a reader/mutation
- * `TurnEvent`, assert the next state and the declarative Cache intents. No React,
- * no QueryClient, no MSW — the reducer imports no React-Query API, so it is tested
- * in isolation from the hook that applies its intents. Covers the four transition
- * families the ticket documents (normal / wedged / resume / orphan) plus the
- * phase-guard no-ops that subsume the old `phaseRef` re-checks.
- */
 import { describe, expect, it } from 'vitest';
 
 import type { Message } from '../../../api/schemas/message-schema';
@@ -34,14 +24,12 @@ const settling = (ownedTurnId: string | null): TurnState => ({
 const userMsg = (text: string): Message => ({ text, role: 'user' });
 const assistantMsg = (text: string): Message => ({ text, role: 'assistant' });
 
-// The settle side-effects every terminal/orphan path appends.
 const FINISH = [
   { kind: 'refreshCredits' },
   { kind: 'invalidateList' },
   { kind: 'invalidateInflight' },
 ];
 
-// ── Normal: send → accepted → streaming → terminal ─────────────────────────
 describe('turnReducer — normal', () => {
   it('send from idle → sending, optimistic user turn + sidebar upsert', () => {
     const { nextState: state, intents } = turnReducer(initialTurnState, {
@@ -151,7 +139,6 @@ describe('turnReducer — normal', () => {
   });
 });
 
-// ── Wedged: idle + trailing unanswered user Message + not fetching ─────────
 describe('deriveMessages — wedged Turn', () => {
   const base = [userMsg('are you there?')];
 
@@ -215,7 +202,6 @@ describe('deriveMessages — wedged Turn', () => {
   });
 });
 
-// ── Resume-after-refresh: cold open adopts a cached in-flight Turn ─────────
 describe('turnReducer — resume', () => {
   it('reader start from idle adopts the lock turnId + splices the prefix', () => {
     const { nextState: state, intents } = turnReducer(initialTurnState, {
@@ -270,7 +256,6 @@ describe('turnReducer — resume', () => {
   });
 });
 
-// ── Orphan / missed-terminal: reader closed with no terminal ───────────────
 describe('turnReducer — orphan / missed-terminal', () => {
   it('reader close while streaming → settling, re-reads history', () => {
     const { nextState: state, intents } = turnReducer(streaming(TURN), {

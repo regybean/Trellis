@@ -13,12 +13,9 @@ import {
 } from '../../utils/stripe-errors';
 import { getStripe } from './stripe-client';
 
-// Constants
 const DEFAULT_QUANTITY = 1;
 const SUBSCRIPTION_SEARCH_LIMIT = 1;
 
-// Build an absolute Stripe redirect URL from the app's own `origin` (threaded
-// from the app edge) and an authored, env-invariant path+query.
 const checkoutUrl = (origin: string, path: string) =>
   new URL(path, origin).toString();
 
@@ -86,20 +83,17 @@ export async function findOrCreateCustomer(
     return await withSpan(
       'stripe.findOrCreateCustomer',
       async () => {
-        // Get the stripeCustomerId from Redis KV store
         const stripeCustomerId = await getStripeCustomerId(userId);
 
-        // Create a new Stripe customer if this user doesn't have one
         if (!stripeCustomerId) {
           const stripe = getStripe();
           const newCustomer = await stripe.customers.create({
             email: email,
             metadata: {
-              userId: userId, // DO NOT FORGET THIS
+              userId: userId,
             },
           });
 
-          // Store the relation between userId and stripeCustomerId in Redis
           await setStripeCustomerId(userId, newCustomer.id);
 
           const customer = {
@@ -119,13 +113,11 @@ export async function findOrCreateCustomer(
           return { customer, isExisting: false };
         }
 
-        // Retrieve existing customer from Stripe
         const stripe = getStripe();
         const existingCustomer =
           await stripe.customers.retrieve(stripeCustomerId);
 
         if (existingCustomer.deleted) {
-          // Customer was deleted, create a new one
           const newCustomer = await stripe.customers.create({
             email: email,
             metadata: {
@@ -133,7 +125,6 @@ export async function findOrCreateCustomer(
             },
           });
 
-          // Update the relation in Redis
           await setStripeCustomerId(userId, newCustomer.id);
 
           const customer = {
@@ -163,7 +154,6 @@ export async function findOrCreateCustomer(
           'stripe.customer.id': customer.id,
         });
 
-        // Check for active subscription
         await validateNoActiveSubscription(customer.id);
         return { customer, isExisting: true };
       },
@@ -256,10 +246,6 @@ export async function createCheckoutSession(
   );
 }
 
-/**
- * Create a Stripe billing portal session for subscription management
- * This replaces the complex upgrade/downgrade logic and lets Stripe handle everything
- */
 export async function createDashboardSession(
   customerId: string,
   origin: string,
@@ -271,10 +257,8 @@ export async function createDashboardSession(
     async () => {
       const stripe = getStripe();
 
-      // Create a billing portal session - Stripe handles all subscription management
       const session = await stripe.billingPortal.sessions.create({
         customer: customerId,
-        // User returns here after making changes (origin from the app edge).
         return_url: checkoutUrl(origin, env.STRIPE_CHECKOUT_SUCCESS_PATH),
       });
 

@@ -1,26 +1,3 @@
-/**
- * The Data Source module — service (integration) test.
- *
- * Everything asserted here is a rule the module enforces against real Postgres:
- * the case-insensitive unique index, the per-owner cap, and the ownership
- * predicate `resolveRetrievalScope` calls before it builds anything. None of it
- * can be tested without the database, because in every case the database IS the
- * mechanism.
- *
- * The cascade's blast radius is here too, because a too-broad delete predicate
- * is the mirror image of a too-broad retrieval filter and worse: this one is
- * destructive and unrecoverable. The negative — that the siblings are untouched
- * — is the point of those tests, not the happy path.
- *
- * What is NOT here: retrieval exclusion. That claim needs a fixture shaped
- * around rag's identical-vector embed fake, and it lives in
- * `retrieval-scope.test.ts` with the reasoning written out.
- *
- * Each test mints its own owner ids so nothing depends on suite ordering, and
- * every Source is seeded through `createDataSource` rather than a raw insert —
- * a fixture with more power than production can lie in both directions.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -39,15 +16,10 @@ import { env } from '../../../../env';
 import { chunksIn } from '../../utils/chunks';
 import { cleanupDataSources } from '../../utils/cleanup';
 
-// Seeding goes through the production create function, never a raw insert. A
-// fixture with more power than production can lie in both directions: passing on
-// a state that cannot occur, or failing on one that cannot either.
 function source(ownerId: string, name: string) {
   return createDataSource({ ownerId, id: crypto.randomUUID(), name });
 }
 
-// One short file per upload, so a Source's chunk count is just the number of
-// files put in it — no dependence on how the chunker splits text.
 async function upload(ownerId: string, dataSourceId: string) {
   const fileName = `cascade-${crypto.randomUUID()}.txt`;
   const file = new File([`Content of ${fileName} worth chunking.`], fileName, {
@@ -71,10 +43,6 @@ describe('data source module (integration)', () => {
   });
 
   describe('name rules', () => {
-    // The error TYPE is the assertion, not merely that something threw. The
-    // unique index is the race backstop, so what it raises is what a second tab
-    // gets told: unnamed, it reached the user as an INTERNAL_SERVER_ERROR
-    // carrying the failed INSERT.
     it('rejects a second Source whose name differs only in case', async () => {
       const ownerId = newOwner();
       await source(ownerId, 'Work Notes');
@@ -164,12 +132,6 @@ describe('data source module (integration)', () => {
   });
 
   describe('ownership', () => {
-    // Two policies over one read, and which one a caller gets is the point of
-    // the split. `assertDataSourceOwned` REJECTS, because a rename or a delete
-    // names one Source and must fail loudly when it is not yours.
-    // `resolveRetrievalScope` NARROWS, because a retrieval scope names a set
-    // and ordinary staleness must not cost the user their message.
-
     it('drops a Source the caller does not own, rather than rejecting', async () => {
       const ownerA = newOwner();
       const ownerB = newOwner();
@@ -181,9 +143,6 @@ describe('data source module (integration)', () => {
       });
 
       expect(hasSources).toBe(false);
-      // The foreign id never reaches the filter. Nothing is given away by
-      // dropping it rather than rejecting: `owner_id` would have excluded B's
-      // chunks even if the id had survived.
       expect(requestContext.get('filter')).toEqual({
         owner_id: ownerA,
         data_source_id: { $in: [] },
@@ -229,9 +188,6 @@ describe('data source module (integration)', () => {
     });
 
     it('drops a Source deleted since the selection was made', async () => {
-      // The delete-while-in-flight case. There is no interleaving to arrange,
-      // because the narrowing runs at use rather than at the edge: delete, then
-      // resolve. The Turn carries on without it instead of dying on it.
       const ownerId = newOwner();
       const kept = await source(ownerId, 'Staying');
       const deleted = await source(ownerId, 'Going away');
@@ -250,8 +206,6 @@ describe('data source module (integration)', () => {
     });
 
     it('still rejects a deleted Source through the rejecting form', async () => {
-      // Same fact, opposite policy — this is the one `deleteDataSource` and
-      // `renameDataSource` rest on, so it has to survive the narrowing.
       const ownerId = newOwner();
       const deleted = await source(ownerId, 'Going away');
       await deleteDataSource({ ownerId, id: deleted.id });
@@ -283,9 +237,6 @@ describe('data source module (integration)', () => {
       });
 
       expect(hasSources).toBe(false);
-      // Built unbranched: "retrieve nothing" is the ordinary empty set, not a
-      // missing filter. If the caller's activeTools optimisation is ever
-      // dropped, this is what still fails closed.
       expect(requestContext.get('filter')).toEqual({
         owner_id: ownerId,
         data_source_id: { $in: [] },
@@ -375,9 +326,6 @@ describe('data source module (integration)', () => {
     });
 
     it('deletes cleanly when the Source never held a chunk', async () => {
-      // Nothing has uploaded in this process, so `mastra_documents` may not
-      // exist yet. A delete must not depend on Mastra having lazily created it
-      // — the row would survive and the user would see the delete bounce.
       const ownerId = newOwner();
       const created = await source(ownerId, 'No chunks');
 
@@ -389,9 +337,6 @@ describe('data source module (integration)', () => {
 
   describe('the cascade', () => {
     it("deletes the Source's chunks and leaves every sibling's alone", async () => {
-      // The blast radius. The chunk delete filters on the same metadata shape
-      // retrieval does, so getting it too broad destroys another Source's — or
-      // another user's — documents, unrecoverably.
       const ownerA = newOwner();
       const ownerB = newOwner();
       const a1 = await source(ownerA, 'A1');
@@ -418,11 +363,6 @@ describe('data source module (integration)', () => {
     });
 
     it('finishes an interrupted delete rather than erroring on it', async () => {
-      // The one interrupted cross-database state this ordering can produce:
-      // chunks gone, row surviving. Hitting delete again has to finish the job,
-      // which is the whole reason chunks go before the row. Reached here by
-      // deleting the chunks through their own production path, not by injecting
-      // a failure into a module we own.
       const ownerId = newOwner();
       const created = await source(ownerId, 'Half deleted');
       const fileName = await upload(ownerId, created.id);

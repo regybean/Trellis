@@ -4,18 +4,8 @@ import { z } from 'zod';
 
 import { env } from '../../env';
 
-// Message feedback is the first app-owned, Drizzle-managed table in the repo —
-// the concrete proof of the ownership seam. It references Mastra-owned
-// identifiers (`messageId`, `threadId`) but holds NO foreign key to the
-// `mastra_*` tables: Mastra owns that DDL at runtime, drizzle-kit owns this
-// table, and the two never cross with a database-level constraint. Integrity
-// across the seam is enforced in the router (verify the thread is owned, verify
-// the message exists via the `@acme/rag` Drizzle mirror) rather than by
-// Postgres.
+// See packages/features/feedback/docs/adr/0001-feedback-references-mastra-ids-without-fk.md
 
-// Same per-app Postgres schema Mastra and the knowledge base namespace under
-// (NEXT_PUBLIC_WEBAPP). Declaring it here is idempotent — drizzle-kit dedupes by
-// name — and keeps this table co-located with the threads/messages it annotates.
 export const feedbackSchema = pgSchema(env.NEXT_PUBLIC_WEBAPP);
 
 export const feedbackRating = feedbackSchema.enum('feedback_rating', [
@@ -27,7 +17,6 @@ export const messageFeedback = feedbackSchema.table(
   'message_feedback',
   (t) => ({
     id: t.uuid('id').primaryKey().defaultRandom(),
-    // Mastra-owned identifiers, carried by value across the seam (no FK).
     messageId: t.text('message_id').notNull(),
     threadId: t.text('thread_id').notNull(),
     userId: t.text('user_id').notNull(),
@@ -43,7 +32,6 @@ export const messageFeedback = feedbackSchema.table(
       .defaultNow(),
   }),
   (t) => [
-    // One row per (user, message): submitting again upserts the rating/comment.
     unique('message_feedback_message_user_unique').on(t.messageId, t.userId),
   ],
 );
@@ -69,7 +57,6 @@ export const insertFeedbackSchema = createInsertSchema(messageFeedback, {
 }).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertFeedbackSchema = z.infer<typeof insertFeedbackSchema>;
 
-// Procedure input schemas.
 export const SubmitFeedbackRequest = z.object({
   messageId: z.string().min(1, 'Required'),
   threadId: z.uuid(),

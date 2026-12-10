@@ -1,18 +1,9 @@
-/**
- * The scheduler, driven with stages that run nothing.
- *
- * Every claim the gate makes about how it runs — what it reports, what overlaps
- * what, what waits, and what a failure does to the rest — is a claim about this
- * function and is asserted here against a fake runner. Nothing in this file
- * starts a real stage, which is the whole reason the stage table is data.
- */
 import { describe, expect, it } from 'vitest';
 
 import type { StageRunner } from '../../../schedule';
 import type { Stage, StageOutcome } from '../../../stages';
 import { runSchedule } from '../../../schedule';
 
-/** A stage that names a command nothing will run. */
 function stage(name: string, after: readonly string[] = []): Stage {
   return { name, command: ['false'], after };
 }
@@ -41,13 +32,6 @@ describe('the report is in declaration order', () => {
   });
 });
 
-/**
- * A runner that never settles a stage until it is told to, and records the
- * order stages were started in.
- *
- * Two stages overlapping is only observable as "both started, neither
- * finished", so a runner that resolves on its own can't be used to see it.
- */
 function controlledRunner() {
   const started: string[] = [];
   const pending = new Map<string, (outcome: StageOutcome) => void>();
@@ -59,7 +43,6 @@ function controlledRunner() {
     });
   };
 
-  /** Settle a started stage and let the scheduler react to it. */
   const finish = async (name: string, code = 0, output = '') => {
     pending.get(name)?.({ code, output });
     pending.delete(name);

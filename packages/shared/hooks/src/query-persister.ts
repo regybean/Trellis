@@ -8,16 +8,7 @@ import type {
 import { experimental_createQueryPersister } from '@tanstack/query-persist-client-core';
 import { clear, createStore, del, get, set } from 'idb-keyval';
 
-// The single shared mechanism that opting-in features compose to persist their
-// TanStack Query cache to the browser for instant / offline read. It is a pure
-// read-time optimisation: if IndexedDB is unavailable or a persist/restore
-// fails, queries fall back to network-only, exactly as without a persister.
-//
-// Per-query (NOT whole-client): built on `experimental_createQueryPersister`,
-// so each query is written under its own hash, lazily. The deciding factor is
-// feedback's one-query-per-Message pattern, which a whole-client persister
-// would rewrite in full on every Message. See
-// [ADR 0001](../docs/adr/0001-per-query-indexeddb-persister.md).
+// See ../docs/adr/0001-per-query-indexeddb-persister.md
 
 /**
  * Spread into a query's `meta` to opt it into persistence:
@@ -26,11 +17,6 @@ import { clear, createStore, del, get, set } from 'idb-keyval';
  */
 export const persistMeta = { persist: true } satisfies Record<string, unknown>;
 
-/**
- * The persister function `experimental_createQueryPersister` hands back — read
- * off the package rather than re-declared, so a version bump surfaces as a type
- * error in {@link pagedPersister}, the one place that adapts it.
- */
 type UpstreamPersisterFn = ReturnType<
   typeof experimental_createQueryPersister<PersistedQuery>
 >['persisterFn'];
@@ -125,7 +111,6 @@ interface QueryPersisterOptions {
   maxAge?: number;
 }
 
-/** IndexedDB store for a feature's persisted cache — `rq-<keyPrefix>`. */
 function featureStore(keyPrefix: string) {
   return createStore(`rq-${keyPrefix}`, 'cache');
 }
@@ -154,13 +139,10 @@ export function createQueryPersister({
       setItem: (key, value) => set(key, value, store),
       removeItem: (key) => del(key, store),
     },
-    // A different user (scopeKey) or a new deploy (appVersion) never rehydrates
-    // a prior snapshot — the buster mismatch discards it on restore.
     buster: `${appVersion}:${scopeKey}`,
     maxAge,
     serialize: (persistedQuery) => persistedQuery,
     deserialize: (persistedQuery) => persistedQuery,
-    // Opt-in per query: unmarked and non-success queries never land in storage.
     filters: { predicate: (query) => query.meta?.persist === true },
   });
 

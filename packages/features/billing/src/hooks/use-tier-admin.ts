@@ -8,19 +8,11 @@ import { useTRPC } from '../trpc/react';
 export const TIERS = ['Basic', 'Standard', 'Pro'] as const;
 export type Tier = (typeof TIERS)[number];
 
-/**
- * Admin action to move a user between Tiers directly (localstripe dev only):
- * cancels any existing Subscription and, for a paid tier, creates one. Keeps
- * `TierManagement` UI-only.
- */
 export function useTierAdmin(user: { id: string; email: string }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const config = useBillingConfig();
 
-  /** The Stripe product a paid tier maps to (billing env); the
-   *  dev-only `setUserTier` receives it so the server needs no plan-ID env. The
-   *  server ignores it for `Basic` (which just cancels), so it is always sent. */
   const productForTier = (tier: Tier) =>
     tier === 'Pro' ? config.STRIPE_PRO_PLAN_ID : config.STRIPE_STANDARD_PLAN_ID;
 

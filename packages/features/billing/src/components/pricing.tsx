@@ -16,16 +16,6 @@ import { getTierColors } from '../data/pricing-data';
 import { usePricing } from '../hooks/use-pricing';
 import { ButtonSkeleton } from './pricing-components';
 
-/**
- * `adminPath` is how the dev-mode banner below gets a link to the tier setter.
- *
- * A path rather than a role flag, and absent by default, because this package
- * cannot see who is viewing: features are auth-agnostic and the neutral
- * `AuthStatus` seam carries no role. So the app passes the path only when the
- * viewer may actually follow it, and passing nothing renders no link. The
- * banner previously hardcoded `/admin` for every signed-in viewer, which sent
- * non-admins to a page that bounces them straight home.
- */
 interface PricingPageProps {
   adminPath?: string;
 }
@@ -35,7 +25,6 @@ export function PricingPage({ adminPath }: PricingPageProps) {
 
   return (
     <div className="container mx-auto px-4 py-16">
-      {/* Header */}
       <div className="mb-16 text-center">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -71,7 +60,6 @@ export function PricingPage({ adminPath }: PricingPageProps) {
         )}
       </div>
 
-      {/* Pricing Cards */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -102,7 +90,6 @@ export function PricingPage({ adminPath }: PricingPageProps) {
               <Card
                 className={`relative h-full overflow-hidden shadow-md ${colors.border}`}
               >
-                {/* Popular Badge */}
                 {plan.popular && (
                   <div
                     className={`absolute top-0 right-0 rounded-xs px-3 py-1 text-xs font-medium text-white ${colors.badge}`}
@@ -122,7 +109,6 @@ export function PricingPage({ adminPath }: PricingPageProps) {
                     </CardDescription>
                   </div>
 
-                  {/* Pricing */}
                   <div className="space-y-2">
                     {plan.monthlyPrice === null ? (
                       <div className="text-foreground text-2xl font-bold">
@@ -153,7 +139,6 @@ export function PricingPage({ adminPath }: PricingPageProps) {
                 </CardHeader>
 
                 <CardContent className="pt-0">
-                  {/* CTA Button */}
                   {buttonState.variant === 'loading' ? (
                     <ButtonSkeleton colors={colors} />
                   ) : (
@@ -200,7 +185,6 @@ export function PricingPage({ adminPath }: PricingPageProps) {
                     </Button>
                   )}
 
-                  {/* Features List */}
                   <div className="space-y-3">
                     <h4 className="text-foreground font-medium">
                       Features included:

@@ -1,20 +1,4 @@
-/**
- * `account.setUserTier` against a real Stripe server.
- *
- * The tier grant — cancel, attach a card, create a subscription, mirror to
- * Redis — runs in localstripe, the same fake stateful server dev runs on,
- * started as this suite's own throwaway container. Nothing in billing's Stripe
- * seam is mocked to get here; `setup.ts` mocks none of it.
- *
- * `@acme/subscriptions` needs no unmock either: the suite-wide mock covers only
- * its `credits` façade, so `getSubscriptionType` and the subscription cache are
- * the real thing, reading and writing the suite's isolated logical Redis DB.
- *
- * This is the test ../../../../../docs/adr/0001-localstripe-dev-billing.md asked
- * for: it records whether attaching `pm_card_visa` moves a fresh subscription to
- * `active` in localstripe 1.15.10, and whether the seeded plan/product wiring
- * round-trips through `getSubscriptionType` to the expected tier.
- */
+// See ../../../../../docs/adr/0001-localstripe-dev-billing.md
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -45,9 +29,6 @@ function createAdminCaller(opts?: Partial<TestContextOptions>) {
   return appRouter.createCaller(ctx);
 }
 
-// localstripe keeps products and plans in memory, so a fresh container has
-// none. Seeded once per file through the same function `pnpm infra:up` uses, so
-// the products the grant looks up are the ones the env names.
 beforeAll(async () => {
   await seedLocalstripePlans(getStripe(), planIds);
 });
@@ -63,15 +44,8 @@ describe('account.setUserTier against localstripe', () => {
       productId: planIds.standardPlanId,
     });
 
-    // The ADR's first known unknown: `pm_card_visa` + the customer-level
-    // default payment method does pay the first invoice, so the subscription is
-    // `active` rather than stuck `incomplete`.
     expect(result.status).toBe('active');
 
-    // ...and its second: the grant round-trips through the Redis cache to the
-    // tier the product maps to. Read back through the real cache rather than
-    // off the mutation's return, so what a later request would see is what is
-    // asserted.
     const cached = await getUserSubscriptionFromRedis(userId);
     expect(cached.status).toBe('active');
     expect(getSubscriptionType(cached, planIds)).toBe('Standard');
@@ -93,9 +67,6 @@ describe('account.setUserTier against localstripe', () => {
     expect(getSubscriptionType(cached, planIds)).toBe('Pro');
   });
 
-  // The downgrade path takes the `tier === 'Basic'` branch: cancel, create
-  // nothing. Worth its own case because it is the only branch that reaches
-  // `syncStripeDataToKV` with no subscription to find.
   it('cancels the subscription when dropped back to Basic', async () => {
     const userId = createTestUserId('target');
     const caller = createAdminCaller();
@@ -119,19 +90,6 @@ describe('account.setUserTier against localstripe', () => {
     ).toBe('Basic');
   });
 
-  // Re-granting over a live subscription is the admin UI's normal case (the
-  // dropdown does not disable the current tier), and the service cancels first
-  // precisely so the customer does not end up on two plans. So mid-re-grant the
-  // customer legitimately holds two subscriptions, one canceled and one active,
-  // and the sync has to choose between them.
-  //
-  // This is the test that found it choosing wrongly: it used to list with
-  // `limit: 1` and cache whatever came back, which assumes the newest-first
-  // ordering real Stripe documents. localstripe lists oldest-first, so the
-  // canceled predecessor won and the tier read back `Basic` with an active Pro
-  // subscription sitting right there in Stripe. `selectCurrentSubscription` now
-  // picks on status and recency instead of list order, which is why this asserts
-  // the active subscription against a server that lists it last.
   it('caches the new subscription, not the predecessor it cancelled', async () => {
     const userId = createTestUserId('target');
     const caller = createAdminCaller();
@@ -149,7 +107,6 @@ describe('account.setUserTier against localstripe', () => {
       productId: planIds.proPlanId,
     });
 
-    // The grant itself worked: exactly one active subscription, on Pro.
     const customerId = await getStripeCustomerId(userId);
     const active = await getStripe().subscriptions.list({
       customer: String(customerId),
@@ -159,16 +116,12 @@ describe('account.setUserTier against localstripe', () => {
     expect(active.data).toHaveLength(1);
     expect(active.data[0]?.items.data[0]?.plan.product).toBe(planIds.proPlanId);
 
-    // ...and the cache agrees with it.
     expect(regrant.status).toBe('active');
     expect(
       getSubscriptionType(await getUserSubscriptionFromRedis(userId), planIds),
     ).toBe('Pro');
   });
 
-  // The guard that keeps this procedure off real Stripe is the one branch that
-  // cannot be exercised here — the connection is localstripe by construction —
-  // so what is asserted is the input contract instead.
   it('rejects an invalid email before touching Stripe', async () => {
     await expect(
       createAdminCaller().account.setUserTier({

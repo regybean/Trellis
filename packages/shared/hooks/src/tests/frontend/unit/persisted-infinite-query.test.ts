@@ -1,22 +1,4 @@
-/**
- * The shared persisted-query options against a **paginated** query
- * ([ADR 0001](../../../../docs/adr/0001-per-query-indexeddb-persister.md)).
- *
- * Two proofs in one file, because they hold each other up:
- *
- * 1. **Type-level.** `persistedOptions` is annotated with the exact return type
- *    of `usePersistedQueryOptions`, then spread into both a plain and an
- *    infinite query below. Nothing in this repository is paginated, so a fix
- *    typed only for the infinite case would otherwise rot unexercised — this
- *    annotation is what `pnpm typecheck` gates, and it fails the moment the
- *    persister stops fitting an infinite query's `persister` slot.
- * 2. **Runtime.** The same options drive a real `fetchInfiniteQuery` against
- *    `fake-indexeddb`, so the pages are proven to reach storage and come back
- *    on a cold open — not merely to compile.
- *
- * Asserts external behaviour only: restored data and which keys land in
- * storage. No mocks — real QueryClient, real (fake) IndexedDB.
- */
+// See ../../../../docs/adr/0001-per-query-indexeddb-persister.md
 import type { AnyRouter } from '@trpc/server';
 import {
   hashKey,
@@ -33,22 +15,15 @@ import { createQueryPersister, persistMeta } from '../../../query-persister';
 const KEY_PREFIX = 'paged';
 const APP_VERSION = 'v1';
 
-/** Same store handle the persister writes under: `rq-<keyPrefix>`. */
 const inspectStore = () => createStore(`rq-${KEY_PREFIX}`, 'cache');
 
 const storageKeyFor = (queryKey: unknown[]) =>
   `tanstack-query-${hashKey(queryKey)}`;
 
-/**
- * What a feature actually spreads into a persisted query — pinned to the type
- * `usePersistedQueryOptions` returns, so this file cannot drift into proving
- * something narrower than what features consume.
- */
 type PersistedQueryOptions = ReturnType<
   ReturnType<typeof createFeatureClient<AnyRouter>>['usePersistedQueryOptions']
 >;
 
-/** The persister branch of {@link PersistedQueryOptions}. */
 const persistedOptions = (scopeKey: string): PersistedQueryOptions => ({
   meta: persistMeta,
   staleTime: 0,
@@ -60,10 +35,6 @@ const persistedOptions = (scopeKey: string): PersistedQueryOptions => ({
   gcTime: Infinity,
 });
 
-/**
- * The no-persister branch — a feature that never opted in, an app that supplied
- * no `scopeKey`, or a browser without IndexedDB.
- */
 const networkOnlyOptions = (): PersistedQueryOptions => ({
   meta: persistMeta,
   staleTime: 0,
@@ -82,10 +53,6 @@ const pages: readonly Page[] = [
 const pageAt = (pageParam: number) =>
   pages[pageParam] ?? { items: [], next: null };
 
-/**
- * A paginated query, spreading the shared options — the case that could not be
- * typed before. No assertion at this call site is the point of the ticket.
- */
 const documentsOptions = (persisted: PersistedQueryOptions) =>
   infiniteQueryOptions({
     queryKey: ['documents'],
@@ -95,7 +62,6 @@ const documentsOptions = (persisted: PersistedQueryOptions) =>
     ...persisted,
   });
 
-/** The non-paginated case, unchanged — the same options still fit it. */
 const greetingOptions = (persisted: PersistedQueryOptions) =>
   queryOptions({
     queryKey: ['greeting'],
@@ -117,8 +83,6 @@ describe('the shared persisted-query options on a paginated query', () => {
       ),
     );
 
-    // Fresh client, same scope, and a query function that rejects — a pass
-    // proves the pages came back out of IndexedDB rather than the network.
     const reader = new QueryClient();
     const restored = await reader.fetchInfiniteQuery({
       ...documentsOptions(persistedOptions('user-1')),
@@ -139,9 +103,6 @@ describe('the shared persisted-query options on a paginated query', () => {
 
     expect(bothPages.pages).toEqual(pages);
 
-    // The store is written asynchronously, so retry a cold open until it holds
-    // both pages — the page params have to survive alongside the data, or the
-    // restored list cannot page on.
     const restored = await vi.waitFor(async () => {
       const reader = new QueryClient();
       const result = await reader.fetchInfiniteQuery({

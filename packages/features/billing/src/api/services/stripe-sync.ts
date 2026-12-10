@@ -24,13 +24,6 @@ export async function syncStripeDataToKV(
     'stripe.syncStripeDataToKV',
     async () => {
       const stripe = getStripe();
-      // Every subscription, not the first one: a customer can hold several
-      // (a tier change cancels the predecessor before creating the
-      // replacement), and which of them is "current" is a decision
-      // `selectCurrentSubscription` makes on status and recency rather than
-      // one the two servers' list ordering makes for us. 100 is Stripe's page
-      // maximum; a customer with more than that has a data problem, not a
-      // pagination one.
       const subscriptions = await stripe.subscriptions.list({
         customer: customerId,
         limit: 100,
