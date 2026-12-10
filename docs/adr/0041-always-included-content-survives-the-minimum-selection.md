@@ -67,7 +67,7 @@ answer and the only question is whether the message is actionable.
 **A hook nobody invoked exits 0 and says why.** A `postinstall` step about
 content the consumer never selected must not fail, because a repo whose first
 `pnpm install` fails is a repo that cannot be installed.
-`scripts/sync-claudeignore.mjs` already sets that precedent and the agent-doc
+`scripts/register-skills.sh` already sets that precedent and the agent-doc
 linking follows it. The refusal itself stays correct when someone runs the script
 directly.
 

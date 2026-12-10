@@ -53,8 +53,8 @@ not a closed list.
    pre-commit hook. Plus the secrets preamble and `secrets-backends/` adapters
    the two `env-*` scripts dispatch through (the adapter seam is shell because a
    consumer extending it writes shell).
-2. **The install-time helpers** — `sync-claudeignore.mjs`,
-   `link-worktree-env.mjs` and `link-agent-docs.sh`, which run on `postinstall`,
+2. **The install-time helpers** — `link-worktree-env.mjs` and
+   `link-agent-docs.sh`, which run on `postinstall`,
    before any package is guaranteed built.
 3. **The log helper** — `lib/dev-logs.sh`
    ([ADR 0028](0028-dev-and-compose-logs-mirrored-to-files-for-the-agent.md)).

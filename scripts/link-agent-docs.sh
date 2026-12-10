@@ -23,7 +23,7 @@ canonical="AGENTS.md"
 # agent config has nothing to point the harness entries at — and this runs inside
 # a `set -euo pipefail` postinstall chain, where a refusal fails their first
 # `pnpm install` outright. Exit 0 and say why, the same guard as
-# sync-claudeignore.mjs for the same reason. Running the script directly still
+# register-skills.sh for the same reason. Running the script directly still
 # reports the skip.
 #
 # A brief that is *present but wrong* is breakage, and still refuses: a symlink
