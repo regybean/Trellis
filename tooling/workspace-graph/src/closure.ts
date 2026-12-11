@@ -14,10 +14,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * The union of every named package's transitive workspace closure, dev
- * dependencies and tooling included — one `pnpm ls` for the whole set.
- *
- * Names must be full package names: this is the resolver's own filter syntax,
- * not the CLI token vocabulary (resolve a token first, with `resolveToken`).
+ * dependencies and tooling included. Names must be full package names.
  */
 export function workspaceClosure(
   root: string,
@@ -44,15 +41,10 @@ export function workspaceClosure(
 }
 
 /**
- * The infrastructure `packages` declare, as the sorted union of their
- * `acme.infra` entries.
+ * The sorted union of `packages`' `acme.infra` entries; non-string entries are
+ * ignored.
  *
- * Infra travels with the package that owns it, down the dependency edges,
- * exactly like code — so the infra a deployable needs is this union over its
- * closure and nothing is assumed on
- * ([ADR 0001](../docs/adr/0001-graph-derived-dev-infra.md)). Non-string entries
- * are ignored: validating the field is a checker's job, and this query stays
- * usable while a manifest is wrong.
+ * See ../docs/adr/0001-graph-derived-dev-infra.md
  */
 export function declaredInfra(packages: readonly WorkspacePackage[]): string[] {
   const infra = new Set<string>();

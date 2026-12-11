@@ -93,14 +93,10 @@ const defaultContainment = defineConfig(
 );
 
 /**
- * Per-package exception to the containment default. Spread this at the *end* of
- * a package's eslint.config (after `restrictEnvAccess`) so it wins. Pass
- * `allowMastra`/`allowBetterAuth` for the blessed vendor homes; `feature: true`
- * re-asserts the component tRPC ban when a feature also relaxes a vendor.
- *
- * `compositionRoot` is an app's package-relative composition root — the one file
- * allowed to construct a seam implementation (see `banSeamConstruction`). Each
- * app names its own, so the four are free to differ.
+ * Per-package exception to the containment default; spread last in a package's
+ * eslint.config. `allowMastra`/`allowBetterAuth` permit those vendors;
+ * `feature: true` keeps the component tRPC ban; `compositionRoot` is the
+ * package-relative file allowed to construct seam implementations.
  */
 export function containmentOverride({
   allowMastra = false,

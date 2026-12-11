@@ -15,11 +15,7 @@ export interface EnvDiff {
   differing: ValueConflict[];
 }
 
-/**
- * Compare the two sides. Absence and emptiness are different things here:
- * a key held by both sides with an empty value on each is *identical*, so it is
- * reported nowhere.
- */
+/** Compare the two sides. A key empty on both sides is identical. */
 export function diff({
   source,
   destination,
@@ -54,14 +50,9 @@ export interface MergeOptions {
 /**
  * Combine the two sides into what the destination should become.
  *
- * Three outcomes:
- *
- * - **Keep the destination's values** (`preferSource: false`) — the destination
- *   stands as it is, and only genuinely new source keys are appended. Its own
- *   keys survive whatever `keepExtra` says.
- * - **Take the source, keep the extras** (`preferSource`, `keepExtra`) — source
- *   order first, then the destination-only keys.
- * - **Take the source** — the source, and nothing else.
+ * - `preferSource: false`: destination unchanged, new source keys appended.
+ * - `preferSource` + `keepExtra`: source, then destination-only keys.
+ * - `preferSource` alone: source only.
  */
 export function merge({
   source,

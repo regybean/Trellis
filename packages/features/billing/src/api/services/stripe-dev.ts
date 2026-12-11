@@ -27,10 +27,7 @@ async function resolveCustomerId(
   return created.id;
 }
 
-/**
- * localstripe models the legacy Plans API, so we look the plan up by the
- * product the tier maps to rather than hard-coding seed plan IDs.
- */
+/** localstripe only implements the legacy Plans API. */
 async function findPlanForProduct(productId: string): Promise<Stripe.Plan> {
   const stripe = getStripe();
   const plans = await stripe.plans.list({ limit: 100 });

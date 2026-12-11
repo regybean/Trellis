@@ -13,14 +13,7 @@ type SubscriptionStatus =
   | 'trialing'
   | 'paused';
 
-/**
- * Neutral subscription state read by the platform substrate. The
- * `{ status: 'none' }` variant is the canonical "no billing" state — what
- * `unlimitedEntitlements` returns and what a deployment without Stripe always
- * sees. Relocated verbatim from `@acme/subscriptions`; its Stripe-shaped active
- * variant is produced only by the `@acme/subscriptions` adapter, and
- * `@acme/subscriptions` owns the matching Zod schema that validates it.
- */
+/** Neutral subscription state; `{ status: 'none' }` is the no-billing state. */
 export type SubscriptionCache =
   | { status: 'none' }
   | {
@@ -48,11 +41,7 @@ export interface Entitlements {
   credits: CreditBalance;
 }
 
-/**
- * The injected policy the platform calls instead of importing a billing
- * implementation. Apps wire a concrete provider into the context they build
- * at the route seam.
- */
+/** Injected entitlements policy; apps wire a concrete provider into the request context. */
 export interface EntitlementsProvider {
   /** Resolve the caller's current entitlements (subscription + tier + credits). */
   resolve(userId: string | null): Promise<Entitlements>;
@@ -63,11 +52,8 @@ export interface EntitlementsProvider {
     amount: number,
   ): Promise<void>;
   /**
-   * Credit the caller's balance back — the inverse of `consume`. Called when a
-   * charged request did not deliver its value (a failed generation, an orphaned
-   * Turn). Crosses the same seam as `consume` so a billing swap changes one
-   * adapter, not two; any per-caller idempotency guard is the caller's concern,
-   * not the provider's.
+   * Credit `amount` back to the caller's balance; the inverse of `consume`.
+   * Idempotency is the caller's concern.
    */
   refund(userId: string, tier: SubscriptionTier, amount: number): Promise<void>;
   /** Tier ordering test: `true` when `tier` is at least `minTier`. */

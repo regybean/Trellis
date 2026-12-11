@@ -26,7 +26,6 @@ const grace: UserManagementUser = {
   role: 'user',
 };
 
-/** The role badge renders the raw union; `capitalize` is CSS, not text. */
 const roleBadge = (role: UserManagementRole) => screen.getByText(role);
 
 const ignoreRole = () => Promise.resolve();

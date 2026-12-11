@@ -1,11 +1,6 @@
 import { logger } from '@acme/logger';
 
-/**
- * Walk the `.cause` chain to the deepest error. Drizzle / postgres-js wrap the
- * real `PostgresError` (carrying its `code`, e.g. `42P01` undefined_table) one
- * or two levels below the `TRPCError`, so logging only the top-level message
- * shows `Failed query: ...` twice and hides the actual failure.
- */
+/** Walk the `.cause` chain to the deepest error. */
 export function rootCause(error: unknown) {
   let current: unknown = error;
   while (current instanceof Error && current.cause != null) {
@@ -20,9 +15,8 @@ interface OnErrorOpts {
 }
 
 /**
- * Structured `onError` logger for the tRPC fetch handler. Logs the unwrapped
- * root cause (and its Postgres `code` when present) alongside the path, so the
- * underlying driver error is visible instead of the wrapper's generic message.
+ * Structured `onError` logger for the tRPC fetch handler: logs the path, the
+ * root cause, and its Postgres `code` when present.
  */
 export function logTRPCError({ error, path }: OnErrorOpts) {
   const cause = rootCause(error);

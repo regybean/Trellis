@@ -15,18 +15,14 @@ const redisOptions = {
 const namespace = env.NEXT_PUBLIC_WEBAPP;
 
 /**
- * A Redis key or pub/sub channel that has already been namespaced for this app.
- * Branded so the client below accepts *only* keys built by `nsKey` — a raw
- * string is a compile error, not a silently-unprefixed cross-app collision.
- * See ../docs/adr/0002-per-app-redis-namespace.md.
+ * A Redis key or pub/sub channel namespaced for this app; only `nsKey` makes one.
+ * See ../docs/adr/0002-per-app-redis-namespace.md
  */
 export type NamespacedKey = string & { readonly __brand: 'NamespacedKey' };
 
 /**
- * Build a namespaced key from its colon-joined parts. This is the ONE place the
- * prefix is applied, so it cannot be forgotten: every key-bearing client method
- * demands a `NamespacedKey`, and this is the only way to make one. An empty
- * namespace yields the raw key with no leading colon (the test path).
+ * Build a namespaced key from colon-joined parts. An empty namespace yields the
+ * raw key.
  *
  *   nsKey('credits', userId, tier) -> '<app>:credits:<user>:<tier>'
  */

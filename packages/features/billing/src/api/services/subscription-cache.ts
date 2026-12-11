@@ -1,13 +1,8 @@
 import type Stripe from 'stripe';
 
 /**
- * Map a Stripe subscription onto our Redis cache shape.
- *
- * Real Stripe returns the modern `price` on each subscription item; localstripe
- * (built on the legacy Plans API) returns `plan` and omits `price` entirely. We
- * prefer `price` and fall back to the deprecated `plan` so the same code path
- * works against both. Real Stripe always populates `price`, so the fallback
- * never fires in production.
+ * Map a Stripe subscription onto the Redis cache shape. localstripe returns
+ * the legacy `plan` instead of `price`.
  */
 export function buildSubscriptionCache(subscription: Stripe.Subscription) {
   const item = subscription.items.data[0];

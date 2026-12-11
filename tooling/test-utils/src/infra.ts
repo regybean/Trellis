@@ -17,19 +17,12 @@ export type InfraWait =
     }
   | {
       kind: 'http';
-      /**
-       * Container-internal path polled until it answers 2xx, on the
-       * descriptor's `containerPort`. Must be reachable *unauthenticated* — a
-       * path that 401s is never ready.
-       */
+      /** Unauthenticated container-internal path polled on `containerPort` until 2xx. */
       path: string;
     };
 
 export interface InfraDescriptor {
-  /**
-   * Stable infra name (e.g. `postgres`, `redis`). Matches the `acme.infra`
-   * vocabulary. The engine gates the app db-migrate step on `postgres`.
-   */
+  /** Stable infra name from the `acme.infra` vocabulary (e.g. `postgres`, `redis`). */
   name: string;
   /** Pinned image, matching the docker-compose service it stands in for. */
   image: string;
@@ -37,20 +30,12 @@ export interface InfraDescriptor {
   containerPort: number;
   /** Env vars set inside the container (e.g. Postgres credentials). */
   containerEnv?: Record<string, string>;
-  /**
-   * Command to run in the container, replacing the image's default. Absent for
-   * an image that needs none.
-   */
+  /** Command replacing the image's default. */
   command?: string[];
   startupTimeoutMs?: number;
   /** How readiness is established for this image. */
   wait: InfraWait;
   bindMounts?: InfraBindMount[];
-  /**
-   * Map the running container's host/port to the `process.env` keys this infra
-   * populates for test workers. A plain function — the per-suite
-   * global-setup imports the descriptor as a live object, so no serialisation
-   * is involved.
-   */
+  /** Map the running container's host/port to the `process.env` keys it provides. */
   provides: (host: string, port: number) => Record<string, string>;
 }

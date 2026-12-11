@@ -37,11 +37,8 @@ function resolveEntitlements(opts: TestEntitlementsOptions): Entitlements {
 }
 
 /**
- * A mock `EntitlementsProvider`: `resolve` echoes the tier/credits with a
- * tier-faithful subscription, `consume` and `refund` are no-ops (no Redis —
- * the real Redis-backed ledger is covered in `@acme/subscriptions`), and
- * `isTierAtLeast` is the REAL ordering from this package so tier gates behave
- * exactly as in production.
+ * A mock `EntitlementsProvider`: `resolve` echoes the tier/credits, `consume`
+ * and `refund` are no-ops, `isTierAtLeast` is the real ordering.
  */
 export function createMockEntitlements(opts: TestEntitlementsOptions) {
   const resolved = resolveEntitlements(opts);

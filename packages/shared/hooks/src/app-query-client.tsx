@@ -10,20 +10,8 @@ import {
 import SuperJSON from 'superjson';
 
 /**
- * Build an app's `QueryClient`. The only defaults it carries are transport-level
- * and true for every feature:
- *
- * - **SuperJSON `dehydrate`/`hydrate`.** Feature payloads cross the wire through
- *   SuperJSON (`Date`s in Messages and Documents), so an SSR dehydrate has to use
- *   the same transformer or those values flatten on the way back.
- * - **`shouldDehydrateQuery` widened to `pending`.** Streamed SSR ships a query
- *   that hasn't settled yet and lets the client await it.
- *
- * No `staleTime`: react-query's default of `0` is the honest one here. A
- * non-zero app default would silently break every persisted query
- * ([ADR 0001](../docs/adr/0001-per-query-indexeddb-persister.md) — the
- * persister only revalidates `if (query.isStale())`), and the queries that want
- * a longer window are better off saying so at the call site.
+ * Build an app's `QueryClient` with SuperJSON dehydrate/hydrate and pending
+ * queries dehydrated for streamed SSR.
  */
 export const createAppQueryClient = () =>
   new QueryClient({
@@ -40,18 +28,7 @@ export const createAppQueryClient = () =>
     },
   });
 
-/**
- * Mount the app's `QueryClient`. For apps whose framework gives them no other
- * place to own one — the Next.js apps mount this at the root of `layout.tsx`,
- * above every feature provider. The TanStack apps do NOT use it: their router
- * already owns a client so it can be handed to `setupRouterSsrQueryIntegration`,
- * and they call {@link createAppQueryClient} directly in `router.tsx`.
- *
- * `useState` rather than a module singleton: one client per mounted tree. On the
- * server that means a fresh cache per request (no cross-request leakage); in the
- * browser the root layout mounts once, so it is the same client for the life of
- * the document.
- */
+/** Mount one `QueryClient` per tree, for apps whose framework does not own one. */
 export function AppQueryClientProvider({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createAppQueryClient);
 

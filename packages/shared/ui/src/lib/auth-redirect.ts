@@ -1,14 +1,6 @@
 import { z } from 'zod';
 
-/**
- * The value arrives in the query string, put there by whichever guard bounced
- * the visitor — Next.js middleware or a TanStack Start `beforeLoad` — so it is
- * attacker-controllable and normalised to a **same-site absolute path**: it must
- * start with a single `/`. Rejecting `//evil.example` matters as much as
- * rejecting `https://evil.example`: a protocol-relative URL is an off-site
- * navigation that reads as a path, and `?redirect=` is handed to the browser at
- * the exact moment the visitor has just authenticated.
- */
+/** Accepts only a same-site absolute path (single leading `/`); else `undefined`. */
 const redirectTarget = z
   .unknown()
   .transform((value) =>
@@ -27,10 +19,7 @@ const redirectTarget = z
 /** The `?redirect=` search contract, for a router that parses search up front. */
 export const authSearchSchema = z.object({ redirect: redirectTarget });
 
-/**
- * The same rule for a caller that reads the parameter itself — `useSearchParams`
- * in the Next.js app — returning the path to navigate to, home by default.
- */
+/** Normalise a raw `?redirect=` value to a same-site path, `/` by default. */
 export function toSameSitePath(value: unknown) {
   return redirectTarget.parse(value) ?? '/';
 }

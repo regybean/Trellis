@@ -12,23 +12,10 @@ type ProfileValues<TShape extends EnvShape> = {
 };
 
 /**
- * The closed profile set
- * ([ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md) §2): `default`
- * *is* `development`; `staging` and `production` are overlays merged over it.
- *
- * **A deploy target must author its own overlay**, and a real boot that finds
- * one missing raises rather than resolving to the base
- * ([ADR 0003](../docs/adr/0003-a-deploy-target-authors-its-own-profile.md),
- * which amends the inheritance rule in
- * [ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md)). Inheritance handed a deploy the
- * development base's localhost literals, passed every validation, and was wrong
- * on the first request.
- *
- * They stay optional at the type level because the rule is about a boot, not a
- * compile: an app selecting a subset of slices should fail on the slice it
- * actually mounts, naming the target, rather than on every slice in the graph.
- * An **empty** overlay is present and therefore satisfies the rule — that is the
- * deliberate signature for a slice whose every key is target-neutral.
+ * Per-`APP_ENV` profile values: `default` is `development`; `staging` and
+ * `production` overlay it. Booting a target with no overlay throws; an empty
+ * overlay satisfies it.
+ * See ../docs/adr/0003-a-deploy-target-authors-its-own-profile.md
  */
 export interface Profiles<TShape extends EnvShape> {
   default: ProfileValues<TShape>;
@@ -82,10 +69,7 @@ function parseWithShape<TOutput>(schema: z.ZodType, value: unknown) {
 }
 
 /**
- * `APP_ENV` profile layering for a `createEnv` call, via t3-env's public
- * `createFinalSchema` seam
- * ([ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md)) — no fork, no
- * patch:
+ * `APP_ENV` profile layering for a `createEnv` call's `createFinalSchema`:
  *
  * ```ts
  * export const env = createEnv({
@@ -97,8 +81,6 @@ function parseWithShape<TOutput>(schema: z.ZodType, value: unknown) {
  *   createFinalSchema: (shape) =>
  *     withProfiles(shape, appEnv, {
  *       default: { DB_HOST: 'localhost', DB_PORT: 5444 },
- *       // Both deploy targets must be authored. Unauthoring the host demands it
- *       // from the environment there; the port is target-neutral and stays.
  *       staging: { DB_HOST: undefined },
  *       production: { DB_HOST: undefined },
  *     }),
@@ -106,19 +88,8 @@ function parseWithShape<TOutput>(schema: z.ZodType, value: unknown) {
  * });
  * ```
  *
- * `shape` is passed rather than closed over so its type flows in from the
- * sibling `server`/`client`/`shared` dictionaries — that is what types the
- * profile literals and what makes the returned schema's output the slice's env
- * type. It also matters at runtime: on the client `createEnv` hands
- * `createFinalSchema` only the client + shared keys, so a server key's profile
- * value is simply not applied there (and reading that key throws, per t3-env's
- * access guard).
- *
- * **A key is env-overridable iff it appears in the call's `runtimeEnv`** — and
- * every key does ([ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md)
- * §4). Profile values are attached to the schema, so a key left out of
- * `runtimeEnv` could never be reached by a same-named variable in the
- * environment.
+ * A key is env-overridable only if it appears in `runtimeEnv`. On the client,
+ * t3-env passes only client + shared keys, so server profile values are not applied.
  */
 export function withProfiles<TShape extends EnvShape>(
   shape: TShape,
@@ -144,29 +115,12 @@ export function withProfiles<TShape extends EnvShape>(
 }
 
 /**
- * `createFinalSchema` for a call whose shape is **all secrets** — no key carries
- * an authored value, so there is no profile to write:
+ * `createFinalSchema` for an all-secrets shape: `withProfiles` over three empty
+ * profiles.
  *
  * ```ts
  * createFinalSchema: secretsOnly(appEnv),
  * ```
- *
- * It is `withProfiles` over three empty profiles, which is the shape every
- * secrets-gate call reaches for (`@acme/auth`'s `BETTER_AUTH_SECRET`,
- * `@acme/models`' per-provider credential groups). Naming it says *why* the
- * profiles are empty — these keys are credentials by construction, not config
- * someone forgot to author — and keeps the emptiness from reading like an
- * oversight at each site. It still routes through `withProfiles`, so the
- * per-key relaxation on a run that cannot supply secrets
- * ([ADR 0001](../docs/adr/0001-one-env-factory-per-slice.md) §3) is identical;
- * `skipValidation` is still never passed.
- *
- * It supplies both deploy overlays itself rather than being exempted from the
- * authorship rule
- * ([ADR 0003](../docs/adr/0003-a-deploy-target-authors-its-own-profile.md)).
- * The helper's contract is already a complete statement about all three
- * targets — no key here carries an authored value on any of them — so writing
- * them out expresses that meaning rather than carving a hole in the rule.
  */
 export function secretsOnly(appEnv: AppEnv) {
   return <TShape extends EnvShape>(shape: TShape) =>

@@ -13,17 +13,7 @@ import { RAG_DEVELOPMENT_PROFILE } from './development-profile';
 
 const appEnv = resolveAppEnv(process.env.APP_ENV);
 
-/**
- * `MEMORY_SEMANTIC_RECALL` goes through `jsonEnv` rather than
- * `z.coerce.boolean()`: coercion is JavaScript truthiness, so `'false'` would
- * become `true` and an operator turning semantic recall off would have turned it
- * on.
- *
- * `NEXT_PUBLIC_WEBAPP` is the per-app schema selector (it names the Postgres
- * schema, read at module load by `schemas/*`), and `NODE_ENV` the runtime mode.
- * Both stay written longhand: they are the keys a bundler inlines textually, and
- * an index access is invisible to that.
- */
+/** `z.coerce.boolean()` parses `'false'` as `true`; booleans use `jsonEnv`. */
 export const env = createEnv({
   clientPrefix: 'NEXT_PUBLIC_',
   client: {},

@@ -27,10 +27,5 @@ export const useTRPC = client.useTRPC;
 
 export const usePersistedQueryOptions = client.usePersistedQueryOptions;
 
-/**
- * Empty the feedback feature's persisted cache (`rq-feedback`). App-driven: the
- * full apps call this — alongside `queryClient.clear()` — on the logout path so a
- * shared machine never leaks one user's Rating state to the next. Slim apps have
- * no logout and never call it. Safe no-op if storage is unavailable.
- */
+/** Empty this feature's persisted cache (`rq-feedback`). */
 export const clearPersistedCache = client.clearPersistedCache;

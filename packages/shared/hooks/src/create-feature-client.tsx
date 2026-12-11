@@ -26,87 +26,53 @@ import {
 
 // See ../docs/adr/0001-per-query-indexeddb-persister.md
 /**
- * Terminal (non-subscription) data link. `http` is a plain, unbatched link
- * (subscription-only features that never issue queries); `batch-stream` batches
- * and streams query/mutation responses; `blob-batch-stream` adds a split so
- * non-JSON-serialisable inputs (file uploads) bypass SuperJSON and go over a
- * raw `httpLink`, everything else over the batch-stream link.
+ * Terminal data link. `http`: unbatched. `batch-stream`: batched, streamed.
+ * `blob-batch-stream`: as `batch-stream`, but non-JSON inputs (files) go over a
+ * raw `httpLink`.
  */
 type Transport = 'http' | 'batch-stream' | 'blob-batch-stream';
 
 interface PersisterConfig {
   /**
-   * Composed into the persister `buster` (`appVersion:scopeKey`) so a deploy
-   * that changes the data shape discards prior snapshots on restore. Chat passes
-   * `env.NEXT_PUBLIC_APP_VERSION`; feedback and ingest pin their own data-shape
-   * version.
+   * Composed into the persister `buster` (`appVersion:scopeKey`).
    */
   appVersion: string;
   /**
-   * Max age of a persisted entry in ms (chat 7d, feedback and ingest 24h).
-   * Required, not defaulted: it is also the `gcTime` every persisted query gets,
-   * and the persister needs `gcTime >= maxAge` or an entry is garbage-collected
-   * in memory before its stored copy expires.
+   * Max age of a persisted entry in ms; also the `gcTime` of persisted queries.
    */
   maxAge: number;
 }
 
 interface FeatureClientOptions {
   /**
-   * The feature's identifier. Drives three things at once: the tRPC mount URL
-   * (`/api/trpc/<keyPrefix>`), the TanStack-Query `keyPrefix` (namespaces query
-   * keys so co-mounted features never collide in the app's one cache), and the
-   * persister store name (`rq-<keyPrefix>`).
+   * Feature id: tRPC URL `/api/trpc/<keyPrefix>`, query-key prefix, and
+   * persister store `rq-<keyPrefix>`.
    */
   keyPrefix: string;
   /**
-   * The feature's validated `env.NODE_ENV`. Passed in rather than read here so
-   * `@acme/hooks` stays env-agnostic (the feature owns its validated env). Drives
-   * the MSW test seam (`'test'`) and the dev-only `loggerLink`.
-   *
-   * A feature that owns no env module has nothing to narrow the raw variable
-   * with — it passes `resolveNodeEnv(process.env.NODE_ENV)` instead, and needs
-   * no env module to do it.
+   * The feature's `NODE_ENV` (or `resolveNodeEnv(process.env.NODE_ENV)`).
+   * Drives the MSW test seam and the dev `loggerLink`.
    */
   nodeEnv: NodeEnv;
   /** Terminal (non-subscription) data link — see {@link Transport}. */
   transport: Transport;
   /**
-   * `true` for features with a subscription (chat/ingest/notifications SSE):
-   * the links split subscriptions onto `httpSubscriptionLink` — including in
-   * tests, where the SSE half stays silent (jsdom can't connect) while
-   * queries/mutations still go over the MSW-interceptable `httpLink`.
+   * Route subscriptions over `httpSubscriptionLink`.
    */
   subscriptions?: boolean;
   /**
-   * Opt into the [ADR 0001](../docs/adr/0001-per-query-indexeddb-persister.md)
-   * per-query IndexedDB persister. Present ⇒ the provider's `scopeKey` prop
-   * builds a persister that `usePersistedQueryOptions()` hands to the queries
-   * the feature marks (browser only, and only when IndexedDB exists). Absent ⇒
-   * the feature is always network-only.
+   * Opt into the per-query IndexedDB persister, keyed by the provider's
+   * `scopeKey`. Absent ⇒ network-only.
    */
   persister?: PersisterConfig;
 }
 
-/**
- * The cache policy every persisted query carries, before the persister itself.
- *
- * `staleTime: 0` is load-bearing and belongs HERE rather than on a client
- * default. On a cold open the persister *is* the queryFn: it restores the
- * snapshot, returns it, then schedules the background refetch only
- * `if (query.isStale())` — a check that reads `staleTime` and ignores
- * `refetchOnMount`. So any `staleTime > 0` serves a restored snapshot WITHOUT
- * revalidating, silently turning stale-while-revalidate into serve-stale.
- * Shipped in the same spread as the persister, the two cannot drift apart.
- */
+/** TanStack's persister refetches a restored entry only `if (query.isStale())`. */
 const persistedQueryDefaults = { meta: persistMeta, staleTime: 0 };
 
 /**
- * Build a feature's `'use client'` tRPC provider + hooks. Returns the provider
- * (`FeatureTRPCProvider` — it is a tRPC provider, NOT a `QueryClientProvider`;
- * the app owns the one of those), `useTRPC` / `useTRPCClient`, a
- * `usePersistedQueryOptions` carrying the cache policy for the feature's
- * persisted queries, and `clearPersistedCache` for the app's logout path.
+ * Build a feature's tRPC provider (not a `QueryClientProvider`), `useTRPC`,
+ * `useTRPCClient`, `usePersistedQueryOptions` and `clearPersistedCache`.
  */
 export function createFeatureClient<TRouter extends AnyRouter>({
   keyPrefix,
@@ -139,24 +105,13 @@ export function createFeatureClient<TRouter extends AnyRouter>({
   >(undefined);
 
   /**
-   * The full cache policy for one query this feature persists
-   * ([ADR 0001](../docs/adr/0001-per-query-indexeddb-persister.md)) —
-   * `meta: persistMeta`, the persister, `gcTime` pinned to its `maxAge`, and
-   * the `staleTime: 0` that keeps the restore stale-while-revalidate rather
-   * than serve-stale. Spread it into the query's options:
+   * Persistence options to spread into a plain or infinite query; network-only
+   * when no persister is available.
    *
    * ```ts
    * const persisted = usePersistedQueryOptions();
    * useQuery(trpc.chat.get.queryOptions({ sessionId }, { retry: false, ...persisted }));
    * ```
-   *
-   * The same spread fits a paginated query's `infiniteQueryOptions` — the
-   * persister's type carries a page param, so a feature never has to choose
-   * between persistence and pagination, and never asserts a type here.
-   *
-   * Without a persister — no `scopeKey`, no IndexedDB, or a feature that never
-   * opted in — it degrades to the `meta` mark and `staleTime: 0`, both no-ops:
-   * the query is simply network-only, exactly as before.
    */
   const usePersistedQueryOptions = () => {
     const queryPersister = useContext(FeaturePersisterContext);
@@ -173,10 +128,7 @@ export function createFeatureClient<TRouter extends AnyRouter>({
   };
 
   /**
-   * Empty this feature's persisted cache (`rq-<keyPrefix>`). App-driven: full
-   * apps call it — alongside `queryClient.clear()` — on the logout path so a
-   * shared machine never leaks one user's data to the next; slim apps have no
-   * logout and never call it. Safe no-op if storage is unavailable.
+   * Empty this feature's persisted cache (`rq-<keyPrefix>`).
    */
   const clearPersistedCache = () => clearFeatureStore(keyPrefix);
 
