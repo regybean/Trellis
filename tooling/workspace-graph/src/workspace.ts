@@ -4,11 +4,7 @@ import path from 'node:path';
 export const WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
 export interface WorkspacePackage {
-  /**
-   * The manifest's `name`, or `rel` when it declares none. Every consumer
-   * needed a name to put in a message and every one of them invented the same
-   * fallback, so it is applied once, here.
-   */
+  /** The manifest's `name`, or `rel` when it declares none. */
   readonly name: string;
   /** The manifest's `name`, or `undefined` when it declares none. */
   readonly declaredName: string | undefined;
@@ -18,7 +14,7 @@ export interface WorkspacePackage {
   readonly rel: string;
   /** Absolute path to the package's `package.json`. */
   readonly manifestPath: string;
-  /** The parsed manifest, unnarrowed — the rules that read it are its validators. */
+  /** The parsed manifest, unnarrowed. */
   readonly manifest: Readonly<Record<string, unknown>>;
 }
 
@@ -29,11 +25,6 @@ const toPosix = (value: string) => value.split(path.sep).join('/');
 
 /**
  * The workspace globs a `pnpm-workspace.yaml` declares.
- *
- * `packages:` is a flat sequence of glob strings, so a line scanner reads it
- * without a YAML dependency — the same reading `tooling/bank/src/lib/bank-closure.mjs`
- * performs, which cannot import this package because it runs before anything is
- * installed.
  *
  * @throws when the file declares no `packages:` key or no globs under it.
  */
@@ -62,13 +53,8 @@ const globDir = (glob: string) => glob.replace(/\/[^/]*\*.*$/, '');
 const isExclusion = (glob: string) => glob.startsWith('!');
 
 /**
- * Every directory that directly holds workspace packages, in the order
- * `pnpm-workspace.yaml` lists them.
- *
- * This is the list that used to be hardcoded per script. It reports what the
- * workspace configuration says and nothing else: a directory the config names
- * but disk does not have still appears here, and is simply found empty by the
- * walk below.
+ * Every directory that directly holds workspace packages, in
+ * `pnpm-workspace.yaml` order, whether or not it exists on disk.
  */
 export function workspaceDirs(root: string): string[] {
   const raw = readFileSync(path.join(root, WORKSPACE_FILE), 'utf8');
@@ -82,12 +68,9 @@ export function workspaceDirs(root: string): string[] {
 }
 
 /**
- * The package in `dir`, or `undefined` when `dir` holds no readable manifest —
- * a directory under a workspace glob without one is not a package, so it is
- * skipped rather than failing the whole read.
+ * The package in `dir`, or `undefined` when `dir` holds no manifest.
  *
- * A manifest that exists but is not parseable JSON throws: that is a broken
- * package, not an absent one, and the silent skip is what makes it hard to find.
+ * @throws when the manifest is not parseable JSON.
  */
 export function readPackage(
   root: string,
@@ -131,10 +114,7 @@ export function readPackage(
   };
 }
 
-/**
- * Every workspace package directly under `dir` (relative to `root`), sorted by
- * name.
- */
+/** Every workspace package directly under `dir` (relative to `root`), sorted by name. */
 export function workspacePackagesIn(
   root: string,
   dir: string,
@@ -154,10 +134,7 @@ export function workspacePackagesIn(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * Every workspace package in the repo, sorted by name — one walk, serving every
- * caller that used to run its own.
- */
+/** Every workspace package in the repo, sorted by name. */
 export function workspacePackages(root: string): WorkspacePackage[] {
   return workspaceDirs(root)
     .flatMap((dir) => workspacePackagesIn(root, dir))

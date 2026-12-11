@@ -28,10 +28,5 @@ export const useTRPC = client.useTRPC;
 
 export const usePersistedQueryOptions = client.usePersistedQueryOptions;
 
-/**
- * Empty ingest's persisted cache (`rq-ingest`). App-driven: the full apps call
- * this — alongside `queryClient.clear()` — on the logout path so a shared
- * machine never leaks one user's Documents to the next; slim apps have no logout
- * and never call it. Safe no-op degradation on storage failure.
- */
+/** Empty this feature's persisted cache (`rq-ingest`). */
 export const clearIngestPersistedCache = client.clearPersistedCache;

@@ -6,9 +6,8 @@ import React, { useCallback } from 'react';
 import { toast } from 'react-toastify';
 
 /**
- * Display beautiful toast notifications for TRPC errors.
- * - Handles TOO_MANY_REQUESTS with a special message
- * - Falls back to a clean generic error for everything else
+ * Toast a tRPC error: a dedicated message for `TOO_MANY_REQUESTS`, a generic
+ * one otherwise.
  */
 export function useGenericErrorHandler<
   TRouter extends AnyRouter = AnyRouter,

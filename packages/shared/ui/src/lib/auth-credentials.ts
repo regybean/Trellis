@@ -30,13 +30,8 @@ export const signUpFormSchema = signUpSchema
   });
 
 /**
- * The message a field renders, read off TanStack Form's `meta.errors`.
- *
- * That array is typed as the union of every validator slot the field could
- * carry, so it is narrowed structurally here rather than asserted: a Standard
- * Schema validator contributes issue objects with a `message`, a plain function
- * validator contributes a bare string. Anything else counts as "no message"
- * rather than rendering `[object Object]` at the user.
+ * First renderable message in TanStack Form's `meta.errors` (a string or an
+ * issue's `message`), else `undefined`.
  */
 export function firstErrorMessage(errors: readonly unknown[]) {
   for (const error of errors) {
@@ -56,10 +51,8 @@ export function firstErrorMessage(errors: readonly unknown[]) {
 
 export interface AuthFormProps<Credentials> {
   /**
-   * Called with validated credentials. Resolve `null` when the attempt
-   * succeeded, or with the message to render when it did not — a rejected
-   * credential is an outcome, not an exception, which is also the shape Better
-   * Auth's client returns.
+   * Called with validated credentials. Resolves `null` on success, else the
+   * error message to render.
    */
   onSubmit: (credentials: Credentials) => Promise<string | null>;
   className?: string;

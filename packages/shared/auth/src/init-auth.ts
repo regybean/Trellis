@@ -19,37 +19,21 @@ export interface InitAuthOptions<
   TPlugins extends readonly BetterAuthPlugin[] = readonly [],
 > {
   /**
-   * Origin the auth routes are mounted on — `http://localhost:3000` in dev, the
-   * deployed origin in production. App-owned: each app runs on its own port, so
-   * this cannot be a slice-level constant. Better Auth builds callback URLs and
+   * Origin the auth routes are mounted on. Better Auth builds callback URLs and
    * checks request origins against it.
    */
   baseUrl: string;
   /**
-   * Additional origins allowed to submit auth requests (a separate frontend
-   * host, a preview domain). `baseUrl` is always trusted.
+   * Additional origins allowed to submit auth requests. `baseUrl` is always
+   * trusted.
    */
   trustedOrigins?: string[];
   /**
-   * Better Auth plugins to *append* to the built-ins — an identity provider's
-   * plugin being the case this exists for. The built-ins are not replaceable:
-   * `admin()` always runs, because the shared schema already declares its
-   * columns.
-   *
-   * Omitting this is the default and forces no import from a Better Auth
-   * plugin path on the caller. What a plugin passed here contributes stays
-   * visible in the returned instance's type, so calling one of its endpoints is
-   * a compile-time fact rather than a runtime discovery.
+   * Better Auth plugins appended to the built-ins (`admin()` always runs).
    */
   plugins?: TPlugins;
   /**
-   * Whether the credential (email + password) provider is registered. Defaults
-   * to on, which is what both full apps mount.
-   *
-   * `false` registers no password routes — for a consumer whose users sign in
-   * through a provider and which ships no password form. It sets Better Auth's
-   * `enabled` flag rather than dropping the key, so the options object keeps its
-   * shape and the inferred instance and session types do not move.
+   * Whether the email + password provider is registered. Defaults to `true`.
    */
   emailAndPassword?: boolean;
 }

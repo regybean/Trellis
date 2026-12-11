@@ -6,17 +6,9 @@ import { closurePackages, declaredInfra } from './closure';
 
 /** What one package supplies for one compose profile. */
 export interface ProfileProvisioning {
-  /**
-   * Values `compose.yaml` interpolates, keyed by the `${...}` ref. Numbers are
-   * accepted — a port is a number where it is authored — and rendered as text,
-   * since the environment carries strings.
-   */
+  /** Values `compose.yaml` interpolates, keyed by `${...}` ref; numbers render as text. */
   readonly compose?: Readonly<Record<string, string | number>>;
-  /**
-   * `false` when the authored configuration does not need the service after
-   * all, which prunes the profile even though the closure declares it. Absent
-   * means needed: declaring nothing about a profile is not a veto.
-   */
+  /** `false` prunes the profile even though the closure declares it; absent means needed. */
   readonly needed?: boolean;
 }
 
@@ -50,10 +42,7 @@ const acmeBlock = (pkg: WorkspacePackage) =>
 const reason = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/**
- * The provisioning module `pkg` declares, as an absolute path, or `undefined`
- * when it declares none.
- */
+/** The provisioning module `pkg` declares, as an absolute path, or `undefined`. */
 export function provisioningModule(pkg: WorkspacePackage) {
   const declared = acmeBlock(pkg)?.provisioning;
   return typeof declared === 'string'
@@ -61,11 +50,7 @@ export function provisioningModule(pkg: WorkspacePackage) {
     : undefined;
 }
 
-/**
- * The seeds `pkg` declares, by profile. A non-string entry is ignored, as with
- * `declaredInfra`: validating the field is a checker's job, and this query
- * stays usable while a manifest is wrong.
- */
+/** The seeds `pkg` declares, by profile; non-string entries are ignored. */
 export function declaredSeeds(pkg: WorkspacePackage) {
   const seeds = acmeBlock(pkg)?.seeds;
   if (!isRecord(seeds)) return {};
@@ -136,17 +121,11 @@ interface Merging {
 }
 
 /**
- * What `packages` declare they need provisioned: the profiles their `acme.infra`
- * names, each carrying the compose values, the prune verdict and the seeds the
- * packages supply for it.
- *
- * Sorted by profile name (`declaredInfra`'s order), and each profile's seeds in
- * package-name order, so the answer is stable whatever order the closure came
- * back in.
+ * The profiles `packages`' `acme.infra` names, each with its compose values,
+ * prune verdict and seeds. Sorted by profile name; seeds by package name.
  *
  * @throws when a declared module is unloadable, or when two packages supply the
- * same compose value differently — a silent winner there provisions a stack
- * neither package described.
+ * same compose value differently.
  */
 export async function discoverProfiles(
   packages: readonly WorkspacePackage[],
@@ -212,10 +191,7 @@ export async function closureProvisioning(
   return discoverProfiles(closurePackages(root, names));
 }
 
-/**
- * The profiles to start: everything discovered that no owner vetoed. Candidate
- * order is preserved, so the list stays sorted.
- */
+/** The profiles to start: everything discovered that no owner vetoed, in order. */
 export function neededProfiles(profiles: readonly DiscoveredProfile[]) {
   return profiles.filter((profile) => profile.needed).map(({ name }) => name);
 }
@@ -228,14 +204,9 @@ export function neededSeeds(profiles: readonly DiscoveredProfile[]) {
 }
 
 /**
- * Every value `compose.yaml` interpolates, merged across the discovered
- * profiles. `scripts/resolve-compose-env.ts` renders it and `scripts/compose.sh`
- * exports the result, where compose substitutes the `${...}` refs at parse time.
- *
- * Pruned profiles contribute too: compose parses every service in the file
- * whatever the active profile set is, so a value it interpolates is wanted even
- * where the service will not be started. A profile nothing supplies values for
- * simply contributes none — under discovery, absent is absent rather than fatal.
+ * Every value `compose.yaml` interpolates, merged across all discovered
+ * profiles, pruned ones included: compose interpolates every service regardless
+ * of active profiles.
  */
 export function composeEnvironment(profiles: readonly DiscoveredProfile[]) {
   return Object.fromEntries(

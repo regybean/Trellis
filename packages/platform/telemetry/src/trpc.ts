@@ -29,20 +29,14 @@ export function getActiveSpan(): Span | undefined {
   return trace.getActiveSpan();
 }
 
-/**
- * Set attributes on the currently active span. A noop when no span is active
- * (e.g. before the telemetry middleware runs, or with no SDK initialized), so
- * callers never guard on the presence of telemetry.
- */
+/** Set attributes on the active span; noop when none is active. */
 export function setSpanAttributes(attributes: TelemetryAttributes): void {
   trace.getActiveSpan()?.setAttributes(attributes);
 }
 
 /**
- * Run `fn` inside a child of the currently active span. The child is activated
- * in OTel context so nested `withSpan`/`setSpanAttributes` calls target it;
- * errors are recorded and the span is always ended. When no span is active the
- * child roots a fresh trace.
+ * Run `fn` in an activated child of the active span (a new trace root when none
+ * is active). Errors are recorded and the span is always ended.
  */
 export async function withSpan<T>(
   name: string,

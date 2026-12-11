@@ -46,14 +46,7 @@ function DialogOverlay({
   );
 }
 
-/**
- * `grid-cols-[minmax(0,1fr)]` is load-bearing, not cosmetic. The default `auto`
- * track takes its minimum from the content, so one unbreakable string anywhere
- * inside — a `truncate`d filename, a long URL — widens the track past the
- * dialog's own `max-w`, and every row in the grid rides out with it, footer
- * buttons included. Pinning the minimum to 0 makes the track the box, which is
- * also what lets a descendant's `truncate` have something to truncate against.
- */
+/** `grid-cols-[minmax(0,1fr)]` stops unbreakable content widening the grid past `max-w`. */
 function DialogContent({
   className,
   children,

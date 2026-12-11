@@ -11,19 +11,10 @@ import { getTracer, SpanStatusCode } from '@acme/telemetry/server';
 
 import { env } from './env';
 
-/** The role union `adminProcedure` gates on. Declared once, here. */
+/** The role union `adminProcedure` gates on. */
 export type Roles = 'admin' | 'user';
 
-/**
- * The injected principal — `ctx.session.user`. A concrete, exported interface,
- * imported like any other type.
- *
- * The substrate itself still reads only `id` (identity) and `role` (the
- * `adminProcedure` gate). `email` is here because `@acme/billing` opens a
- * Stripe customer against it, and optional because the no-auth apps inject a
- * constant `{ id: 'local' }` and drop billing entirely. `role` is optional for
- * the same reason: an app with no authorization model asserts none.
- */
+/** The injected principal, `ctx.session.user`. */
 export interface InjectedUser {
   id: string;
   role?: Roles;
@@ -39,45 +30,22 @@ export interface InjectedSession {
 }
 
 /**
- * The neutral, feature-agnostic half of a request context: the request itself
- * plus the injected principal. A feature names its own context by extending
- * this with whatever else its procedures read, and hands *that* to
- * `initTRPC.context<…>()` — see any feature's `api/trpc.ts`.
- *
- * One name for both roles, because they are one object: what the app adapter's
- * resolver returns *is* `ctx`, handed to the fetch handler untouched.
+ * The feature-agnostic half of a request context: the request plus the injected
+ * principal. A feature extends it with its own fields for `initTRPC.context<…>()`.
  */
 export interface BaseContext {
   headers: Headers;
   req?: Request;
   res?: Response;
-  /**
-   * The app's own public origin (scheme + host + port), injected by the app
-   * adapter — its `PORT` in dev, its deploy origin in prod. Optional: a build
-   * that never constructs an absolute redirect URL (e.g. the slim apps, which
-   * strip billing) need not thread it. Billing combines it with the
-   * config-owned checkout paths to build the Stripe redirect URLs.
-   */
+  /** The app's public origin (scheme + host + port), for absolute redirect URLs. */
   origin?: string;
-  /**
-   * The resolved session, injected by the app adapter (`user: null` when signed
-   * out). Mapping a provider's user onto `InjectedUser` is the app's job — the
-   * full apps share `@acme/auth`'s `toPrincipal`, the slim apps inject a
-   * constant
-   * ([ADR 0003](../docs/adr/0003-handler-plumbing-here-resolver-in-the-app.md)).
-   */
+  /** The resolved session from the app adapter (`user: null` when signed out). */
   session: InjectedSession;
 }
 
 /**
- * The runtime config every feature's tRPC instance is created with: superjson on
- * the wire, and a `zodError` tree on the error shape so a client can map a
- * validation failure back onto its form fields.
- *
- * A feature passes it straight to `initTRPC.context<MyContext>().create()`.
- * That is the whole of what this package has to say about *initialisation*; the
- * middleware stack is the four helpers below, which a feature composes against
- * its own concrete context.
+ * Runtime config for every feature's tRPC instance: superjson on the wire and a
+ * `zodError` tree on the error shape. Pass to `initTRPC.context<Ctx>().create()`.
  */
 export const trpcConfig = {
   transformer: superjson,
@@ -174,12 +142,7 @@ export async function withTimingLog<T>(path: string, run: () => Promise<T>) {
   return result;
 }
 
-/**
- * The `protectedProcedure` gate: a principal, or UNAUTHORIZED. It *returns* the
- * principal so the middleware can re-inject the narrowed session — that
- * re-injection is what gives every downstream procedure a non-null
- * `ctx.session.user`.
- */
+/** The `protectedProcedure` gate: returns the principal, or throws UNAUTHORIZED. */
 export function requirePrincipal(session: InjectedSession) {
   const span = trace.getActiveSpan();
   const { user } = session;

@@ -48,8 +48,8 @@ export function resolveWebhookEvent(
 }
 
 /**
- * Process a Stripe webhook event and sync the affected customer's data to the
- * KV store. `sync` is injectable for testing; defaults to the real sync.
+ * Process a Stripe webhook event and sync the affected customer to the KV
+ * store via `sync`.
  */
 export async function processEvent(
   event: Stripe.Event,

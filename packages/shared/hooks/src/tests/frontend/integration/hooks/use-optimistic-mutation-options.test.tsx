@@ -32,10 +32,8 @@ const savesSlowly = (item: string) =>
   });
 
 /**
- * Let React and the query cache apply the updates a change made outside a
- * render has queued. A macrotask, not a microtask: TanStack's notifyManager
- * schedules its batches with `setTimeout`, so a microtask flush would return
- * before a settled fetch had written anything.
+ * TanStack's notifyManager batches with `setTimeout`, so this flushes on a
+ * macrotask.
  */
 const flushReact = () =>
   act(

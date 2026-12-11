@@ -15,11 +15,7 @@ import {
   toCookieHeader,
 } from '../../utils/fixtures';
 
-/**
- * Rows from `information_schema.tables`, as `db.execute` hands them back. The
- * `Record` in the extends clause is `db.execute`'s own generic constraint — an
- * interface has no implicit index signature, so it has to be declared.
- */
+/** `Record` base satisfies `db.execute`'s generic constraint. */
 interface TableRow extends Record<string, unknown> {
   table_schema: string;
   table_name: string;

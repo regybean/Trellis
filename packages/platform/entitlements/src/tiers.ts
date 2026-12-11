@@ -6,12 +6,7 @@ const TIER_RANK = new Map<SubscriptionTier, number>([
   ['Pro', 2],
 ]);
 
-/**
- * Tests the tier ordering `Basic < Standard < Pro`: `true` when `tier` is at
- * least `minTier`. The single source of truth for hierarchical tier-gating
- * (see `requireTier` in `@acme/billing`); every `EntitlementsProvider` exposes it
- * as its `isTierAtLeast` method.
- */
+/** `true` when `tier` is at least `minTier` in `Basic < Standard < Pro`. */
 export function isTierAtLeast(
   tier: SubscriptionTier,
   minTier: SubscriptionTier,

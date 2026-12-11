@@ -13,12 +13,7 @@ function Harness() {
   );
 }
 
-/**
- * Not `getByRole('tooltip')`: Radix puts that role on a visually-hidden
- * announcement node, so the role query finds an unstyled span and every
- * class assertion below would trivially pass. `data-slot` is what this
- * component sets on the node it styles.
- */
+/** Radix's `role="tooltip"` node is an unstyled visually-hidden announcer. */
 const contentNode = async () => {
   const node = await waitFor(() => {
     const found = document.querySelector('[data-slot="tooltip-content"]');

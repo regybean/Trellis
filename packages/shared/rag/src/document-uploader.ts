@@ -92,14 +92,10 @@ export interface DocumentSummary {
 }
 
 /**
- * Parse, chunk, embed and index ONE file into the knowledge base, reporting its
- * `parsing` / `embedding` transitions through the injected reporter. Idempotent by
- * construction: `dedupeChunks` derives each chunk's id from its content + filename
- * + destination scope, so a re-upload into the same Source upserts in place
- * rather than duplicating (no skip-checkpoint). Throws `DocumentParseError` when
- * the file yields no parseable text, `DataSourceOwnershipError` when the
- * destination Source is not the caller's, and any other failure (parse, embed,
- * upsert) propagates raw.
+ * Parse, chunk, embed and index one file, reporting `parsing` / `embedding`
+ * through the reporter. Re-uploading into the same Source upserts in place.
+ * Throws `DocumentParseError` when no text parses and
+ * `DataSourceOwnershipError` when the Source is not the caller's.
  */
 export async function uploadDoc(
   file: File,
@@ -157,9 +153,7 @@ export async function uploadDoc(
   await pgVector.upsert({ indexName, ids, vectors: embeddings, metadata });
 }
 
-/**
- * The owner's Documents, optionally narrowed to one Data Source.
- */
+/** The owner's Documents, optionally narrowed to one Data Source. */
 export async function listDocuments({
   ownerId,
   dataSourceId,
@@ -190,10 +184,7 @@ export async function listDocuments({
   return summaries;
 }
 
-/**
- * How many Documents a Source already holds — distinct filenames, not chunks,
- * because the cap counts Documents.
- */
+/** Count of distinct Documents (filenames, not chunks) in a Source. */
 export async function countDocuments({
   ownerId,
   dataSourceId,
@@ -212,9 +203,7 @@ export async function countDocuments({
   return row?.count ?? 0;
 }
 
-/**
- * Delete one Document: every chunk carrying this owner, Source and filename.
- */
+/** Delete every chunk of one Document for this owner, Source and filename. */
 export async function deleteDocument({
   ownerId,
   dataSourceId,

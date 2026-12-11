@@ -15,10 +15,7 @@ import { planTelemetry } from './plan';
 let sdk: NodeSDK | null = null;
 
 /**
- * Initialize OpenTelemetry SDK with HTTP auto-instrumentation.
- *
- * Call this at the very start of your application, before any other imports.
- * In Next.js, use the instrumentation.ts file.
+ * Initialize OpenTelemetry SDK with HTTP auto-instrumentation. Call before any other imports.
  *
  * @example
  * // an app's src/instrumentation.ts
@@ -111,10 +108,7 @@ export function initTelemetryWithConfig(config: TelemetryConfig) {
   process.on('SIGINT', shutdown);
 }
 
-/**
- * Manually shutdown the telemetry SDK.
- * Useful for testing or graceful server shutdown.
- */
+/** Shut down the telemetry SDK. */
 export async function shutdownTelemetry(): Promise<void> {
   if (sdk) {
     await sdk.shutdown();

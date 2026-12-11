@@ -13,12 +13,7 @@ export function repoRoot(cwd: string = process.cwd()): string {
   }
 }
 
-/**
- * The root a CLI run targets: its first non-flag argument, or the git root.
- *
- * Flags are skipped rather than positionally counted, so a checker's own flags
- * (`--todos`) can be passed with or without a root.
- */
+/** The root a CLI run targets: its first non-flag argument, or the git root. */
 export function resolveRoot(
   args: readonly string[],
   cwd: string = process.cwd(),
@@ -27,11 +22,7 @@ export function resolveRoot(
   return rootArg ? resolve(cwd, rootArg) : repoRoot(cwd);
 }
 
-/**
- * What a checker found. Errors fail the run; warnings are reported and do not —
- * the distinction a checker like `check-adrs` makes between a broken link and
- * an honest gap in a sequence.
- */
+/** What a checker found. Errors fail the run; warnings are reported only. */
 export interface Violations {
   readonly errors: readonly string[];
   readonly warnings: readonly string[];
@@ -71,12 +62,8 @@ export interface Report {
 }
 
 /**
- * The report a set of violations produces — pure, so the shape of a checker's
- * output is assertable without running the checker as a subprocess.
- *
- * Errors go to stderr and set the exit code; the summary goes to stdout only
- * when there are none, so a clean run pipes as one line. Warnings are always
- * reported and never fail.
+ * The report a set of violations produces. Errors go to stderr and set the exit
+ * code; the summary goes to stdout only when there are none; warnings never fail.
  */
 export function formatReport({
   name,
@@ -100,13 +87,8 @@ export function formatReport({
 }
 
 /**
- * Write the report and exit with its code — the last line of every checker.
- *
- * Written with `writeSync` rather than `process.stdout.write`. Both streams are
- * pipes whenever a checker runs under `pnpm lint` or into a log, and a write to
- * a pipe is asynchronous — so `process.exit` discards whatever is still queued
- * once the report outgrows the ~64KB buffer. A checker that reports a thousand
- * findings would print the first few hundred and silently drop the rest.
+ * Write the report and exit with its code. Uses `writeSync` because Node pipe
+ * writes are async and `process.exit` drops whatever is still queued.
  */
 export function reportAndExit(options: ReportOptions): never {
   const { stdout, stderr, code } = formatReport(options);

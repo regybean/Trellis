@@ -22,12 +22,8 @@ interface ResolvedSession {
 }
 
 /**
- * Map a resolved Better Auth session onto the platform's neutral
- * `InjectedUser`, or `null` when there is no session.
- *
- * One argument, and no absent-user case to handle: Better Auth resolves
- * `{ session, user }` from a single database read, so the row the session points
- * at is always there.
+ * Map a resolved Better Auth session onto `InjectedUser`, or `null` when there
+ * is no session.
  */
 export function toPrincipal(
   session: ResolvedSession | null,

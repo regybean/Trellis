@@ -13,9 +13,7 @@ import { buildSubscriptionCache } from './subscription-cache';
 import { selectCurrentSubscription } from './subscription-selection';
 
 /**
- * Read the customer's current subscription from Stripe and mirror it into the
- * Redis KV cache. The single source of truth the app reads from; called by the
- * webhook processor, the checkout success handler, and dev tooling.
+ * Mirror the customer's current Stripe subscription into the Redis KV cache.
  */
 export async function syncStripeDataToKV(
   customerId: string,

@@ -13,16 +13,7 @@ export const corsPreflightHeaders = {
   'Access-Control-Allow-Headers': '*',
 };
 
-/**
- * A feature's router, seen through the only thing this module needs from it:
- * the context its procedures read.
- *
- * Parameterised on the *context* rather than on the router, because
- * `inferRouterContext<TRouter extends AnyRouter>` is `any` — `AnyRouter` is
- * `Router<any, any>`, so a resolver typed against it would be checked against
- * nothing. Naming `$types.ctx` as the parameter recovers the feature's own
- * concrete context at every call site.
- */
+/** Typed on the context because tRPC's `inferRouterContext<AnyRouter>` is `any`. */
 type RouterWithContext<TContext extends BaseContext> = AnyRouter & {
   _def: { _config: { $types: { ctx: TContext } } };
 };
@@ -32,19 +23,13 @@ export interface TRPCFetchHandlerOptions<TContext extends BaseContext> {
   endpoint: string;
   /** The feature's aggregated app router. */
   router: RouterWithContext<TContext>;
-  /**
-   * App-owned context resolver: build the request context (resolve a session,
-   * inject a constant principal, hand over an entitlements provider). This is
-   * the only per-app/per-framework piece — the auth seam stays in the app.
-   */
+  /** App-owned resolver that builds the request context. */
   resolver: (req: Request) => NoInfer<TContext> | Promise<NoInfer<TContext>>;
 }
 
 /**
- * Build the fetch handler for a feature's tRPC mount. The same handler serves
- * both GET and POST (the latter for mutations, the former also carrying
- * `httpSubscriptionLink` SSE streams such as `chat.stream`). `logTRPCError` is
- * baked in so structured error logging can't be forgotten.
+ * Build the GET/POST fetch handler for a feature's tRPC mount, with
+ * `logTRPCError` wired in.
  */
 export function createTRPCFetchHandler<TContext extends BaseContext>({
   endpoint,

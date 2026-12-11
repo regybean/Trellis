@@ -29,10 +29,5 @@ export const useTRPCClient = client.useTRPCClient;
 
 export const usePersistedQueryOptions = client.usePersistedQueryOptions;
 
-/**
- * Empty chat's persisted cache (`rq-chat`). App-driven: the full apps call this
- * — alongside `queryClient.clear()` — on the logout path so a shared machine
- * never leaks one user's Conversations to the next; slim apps have no logout and
- * never call it. Safe no-op degradation on storage failure.
- */
+/** Empty this feature's persisted cache (`rq-chat`). */
 export const clearChatPersistedCache = client.clearPersistedCache;

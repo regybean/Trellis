@@ -34,13 +34,7 @@ export interface StartedInfra {
   env: Record<string, string>;
 }
 
-/**
- * What one `startInfra` call started, and the only place that state lives.
- *
- * The caller holds it: the global-setup publishes `env` to test workers and
- * calls `stop` from its teardown. Two handles in one process are two
- * independent sets of containers.
- */
+/** What one `startInfra` call started. */
 export interface InfraHandle {
   /** Monorepo root this call resolved repo-relative bind mounts against. */
   readonly repoRoot: string;
@@ -51,15 +45,8 @@ export interface InfraHandle {
 }
 
 /**
- * The `TESTCONTAINERS_RYUK_DISABLED` value a run should use.
- *
- * Ryuk (the testcontainers reaper) is off by default on every run. A rootless
- * podman machine — the macOS default — can't bind-mount the docker socket Ryuk
- * needs, so startup dies with "operation not supported" and every backend run
- * fails in global-setup. Cleanup doesn't depend on it: the handle's `stop()`
- * stops each container explicitly, and isolation comes from testcontainers'
- * random host ports + generated names. An explicit outer value wins, so CI can
- * opt back in.
+ * The `TESTCONTAINERS_RYUK_DISABLED` value a run should use: the explicit value,
+ * else `'true'`, since rootless podman cannot mount the socket Ryuk needs.
  */
 export function ryukDisabled(
   env: Readonly<Record<string, string | undefined>>,
@@ -74,11 +61,7 @@ export interface ResolvedBindMount {
   mode: 'ro' | 'rw';
 }
 
-/**
- * A descriptor's readiness question with the engine's defaults applied — the
- * log pattern compiled and its repeat count settled, or the HTTP path and the
- * mapped port to poll it on.
- */
+/** A descriptor's readiness check with the engine's defaults applied. */
 export type ResolvedWait =
   | { readonly kind: 'log'; readonly pattern: RegExp; readonly times: number }
   | { readonly kind: 'http'; readonly path: string; readonly port: number };

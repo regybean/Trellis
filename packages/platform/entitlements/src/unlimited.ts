@@ -4,10 +4,8 @@ import { isTierAtLeast } from './tiers';
 const UNLIMITED = Number.MAX_SAFE_INTEGER;
 
 /**
- * Entitlements for a deployment with no billing: every caller is the top tier
- * (`Pro`, so billing's tier gate always admits) with effectively infinite credits and
- * a no-op `consume` (nothing to decrement). Apps that drop `@acme/subscriptions`
- * — e.g. a single-user slim app — inject this. Pure: no Redis, no Stripe, no env.
+ * Entitlements for a deployment with no billing: every caller is `Pro` with
+ * effectively infinite credits; `consume` is a no-op.
  */
 export const unlimitedEntitlements: EntitlementsProvider = {
   resolve() {

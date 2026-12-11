@@ -22,9 +22,7 @@ const db = createDb();
 
 const vdb = createDb({ database: env.DB_VECTOR_NAME });
 
-/**
- * The caller asked for a Data Source that is not theirs — or no longer exists.
- */
+/** The requested Data Source is not the caller's, or no longer exists. */
 export class DataSourceOwnershipError extends Error {
   readonly dataSourceIds: string[];
   constructor(dataSourceIds: string[]) {
@@ -36,9 +34,7 @@ export class DataSourceOwnershipError extends Error {
   }
 }
 
-/**
- * The owner already has a Data Source under this name, case-insensitively.
- */
+/** The owner already has a Data Source with this name (case-insensitive). */
 export class DataSourceNameConflictError extends Error {
   readonly dataSourceName: string;
   constructor(name: string) {
@@ -84,9 +80,8 @@ function buildDataSourceFilter({
 }
 
 /**
- * The ownership rule, in its narrowing form: the subset of a raw selection the
- * caller actually owns, as whole rows, deduped and in request order. An empty
- * request costs no query.
+ * The owned subset of a requested selection, as rows, deduped, in request
+ * order.
  */
 export async function ownedDataSources({
   ownerId,
@@ -114,10 +109,7 @@ export async function ownedDataSourceIds(scope: DataSourceScope) {
   return owned.map((source) => source.id);
 }
 
-/**
- * The ownership rule, in its rejecting form: throws `DataSourceOwnershipError`
- * naming the ids that are not the caller's. An empty request is trivially owned.
- */
+/** Throws `DataSourceOwnershipError` naming any ids not owned by the caller. */
 export async function assertDataSourceOwned({
   ownerId,
   dataSourceIds,
@@ -132,9 +124,7 @@ export async function assertDataSourceOwned({
   );
 }
 
-/**
- * Resolve a caller's Source selection into a trusted retrieval context.
- */
+/** Resolve a caller's Source selection into a trusted retrieval context. */
 export async function resolveRetrievalScope({
   ownerId,
   dataSourceIds,

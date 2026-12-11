@@ -4,10 +4,8 @@ import { index, pgSchema } from 'drizzle-orm/pg-core';
 export const authSchema = pgSchema('auth');
 
 /**
- * `role`, `banned`, `banReason` and `banExpires` come from the admin plugin, not
- * Better Auth core. They are not optional extras: the plugin's session-create
- * hook reads `banned`/`banExpires` on every sign-in, so a missing column breaks
- * sign-in rather than just the ban feature.
+ * `role`/`banned`/`banReason`/`banExpires` are required by Better Auth's admin
+ * plugin, which reads `banned`/`banExpires` on every sign-in.
  */
 export const authUser = authSchema.table('user', (t) => ({
   id: t.text('id').primaryKey(),
@@ -99,11 +97,7 @@ export const authVerification = authSchema.table('verification', (t) => ({
     .defaultNow(),
 }));
 
-/**
- * The adapter's model→table map. The *keys* are Better Auth's model names and
- * are part of its contract; the values are the exports above, prefixed so
- * `user`/`session`/`account` don't collide in a consumer's import scope.
- */
+/** Better Auth adapter model→table map; keys are Better Auth model names. */
 export const authTables = {
   user: authUser,
   session: authSession,

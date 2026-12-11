@@ -3,15 +3,10 @@ import path from 'node:path';
 import type { WorkspacePackage } from './workspace';
 
 /**
- * The package a CLI token names, or `undefined` when none does.
+ * The package a CLI token names (full name, unscoped tail, or directory), or
+ * `undefined` when none does.
  *
- * A token may be the full name (`@acme/web`), the unscoped tail (`web`), or the
- * directory (`web-slim`). The tail is matched against the scope actually
- * present rather than a hardcoded `@acme/`, so a renamed scope needs no change
- * here.
- *
- * @throws when the token is a tail two packages share — silently picking one is
- * the failure mode worth ruling out.
+ * @throws when the token is a tail two packages share.
  */
 export function matchToken(
   token: string,
@@ -33,8 +28,7 @@ export function matchToken(
 /**
  * The package a CLI token names.
  *
- * @param what What to call the thing when the token names none — `app` for a
- * command that only takes apps, so the refusal says what was expected.
+ * @param what Noun used in the error when the token names nothing, e.g. `app`.
  * @throws when the token names nothing, or two things.
  */
 export function resolveToken(

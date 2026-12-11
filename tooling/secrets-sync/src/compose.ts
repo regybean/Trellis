@@ -3,11 +3,8 @@ import { isSecretKey } from './classify';
 
 /**
  * The environment a `.env` should hold: every key the example declares, in
- * example order, with secrets filled from the vault.
- *
- * A secret the vault does not hold yet composes to empty — the same thing the
- * example says — rather than being dropped, so the key still appears in the
- * file for someone to fill in.
+ * example order, with secrets filled from the vault. A secret the vault lacks
+ * composes to empty.
  */
 export function composeDesired({
   example,
@@ -33,11 +30,7 @@ export interface SensitivePayload {
   undeclared: string[];
 }
 
-/**
- * Reduce a filled env file to the keys the vault may hold.
- *
- * A key the example does not declare is reported rather than pushed.
- */
+/** Reduce a filled env file to the keys the vault may hold. */
 export function sensitiveOnly({
   example,
   local,

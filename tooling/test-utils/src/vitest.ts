@@ -22,27 +22,18 @@ export const TEST_INCLUDE: Record<TestLayer, string> = {
 };
 
 interface BackendProjectOptions {
-  /**
-   * Dedicated Postgres schema for this suite (parallel cleanup isolation).
-   * turbo runs feature backend suites concurrently against one shared database.
-   * Also drives the per-app Redis key namespace.
-   */
+  /** Dedicated Postgres schema and Redis key namespace for this suite. */
   webapp: string;
-  /**
-   * Dedicated Redis logical DB for this suite (parallel flushDb isolation).
-   * Appended to the injected REDIS_URL by hydrate-env when set.
-   */
+  /** Dedicated Redis logical DB for this suite, appended to `REDIS_URL`. */
   redisDb?: string;
   /** The package's own setup file(s), run after hydrate-env. */
   setupFiles?: string[];
   /**
-   * Path to this suite's per-suite global-setup file, which imports its
-   * `InfraDescriptor`s (as live objects) and hands them to `runInfraSetup`
-   * (see ../docs/adr/0001-test-infra-owned-by-infra-package.md). Its presence
-   * *is* the signal that the suite uses real
-   * infra: hydrate-env is prepended to `setupFiles` and the container
-   * global-setup runs. Omit for a suite whose externals are all mocked: no
-   * containers, no hydration, so the tests run anywhere.
+   * Path to the suite's global-setup file, which hands its `InfraDescriptor`s
+   * to `runInfraSetup`. When set, containers start and hydrate-env is prepended
+   * to `setupFiles`; omit when every external is mocked.
+   *
+   * See ../docs/adr/0001-test-infra-owned-by-infra-package.md
    */
   globalSetup?: string;
 }

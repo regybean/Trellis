@@ -25,13 +25,8 @@ import {
 export type UserManagementRole = 'user' | 'admin';
 
 /**
- * A user as the admin widgets render it — Better Auth's own user row, minus the
- * columns these widgets don't show.
- *
- * `role` is optional because it is a nullable free-text column that Better Auth
- * omits from `getSession`'s static type; an absent value reads as the default,
- * `user`. Narrowing that column to this union is `@acme/auth`'s job — this
- * package states the union it renders and does not parse.
+ * A Better Auth user row as the admin widgets render it. Absent `role` reads
+ * as `user`.
  */
 export interface UserManagementUser {
   id: string;
@@ -45,11 +40,6 @@ export interface UserManagementUser {
 
 interface UserDetailedManagementProps {
   user: UserManagementUser;
-  /**
-   * The return type admits a promise because an app may need to await its own
-   * follow-up work (TanStack Start invalidates the router after the mutation);
-   * this widget neither awaits nor renders anything from it.
-   */
   setRole: (input: {
     userId: string;
     role: UserManagementRole;
