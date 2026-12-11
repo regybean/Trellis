@@ -145,6 +145,8 @@ enforced by `tooling/repo-checks/src/exports.ts` (hard-fails `pnpm lint`).
 
 ## Development Patterns
 
+**Comments:** none, except the keep-list in `.claude/agents/comment-sicko.md`. JSDoc states the contract only — no rationale or history.
+
 ### Adding a New Feature
 
 1. Run `pnpm turbo gen` and select the feature generator
